@@ -1,0 +1,416 @@
+// Root Rider — audio engine.
+//
+// The approach comes from NoteChaser: render each instrument once into
+// AudioBuffers (offline, off the main thread), then play them back
+// scheduled on the audio clock, never on timers. Piano: additive partials
+// with string inharmonicity plus a hammer thump. Bass: a plucked string
+// (Karplus-Strong) with a sine under it for weight. Drums: synthesised kit.
+//
+// Mix: piano / bass / drums buses → master → safety limiter.
+
+const SAMPLE_ANCHORS = [36, 48, 60, 72, 84];
+const BASS_ANCHORS = [28, 32, 36, 40, 44, 48, 52];
+
+export const midiToFreq = m => 440 * Math.pow(2, (m - 69) / 12);
+
+class Audio {
+  constructor() {
+    this.ctx = null;
+    this.piano = new Map();   // anchor -> buffer
+    this.bassBank = new Map(); // anchor -> { buf, freq }
+    this.drums = {};
+    this.ready = null;
+  }
+
+  init() {
+    if (this.ctx) { this.resume(); return this.ready; }
+    const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 2;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.2;
+    limiter.connect(ctx.destination);
+
+    this.master = ctx.createGain();
+    this.master.gain.value = 0.9;
+    this.master.connect(limiter);
+
+    const bus = level => { const g = ctx.createGain(); g.gain.value = level; g.connect(this.master); return g; };
+    this.pianoBus = bus(0.8);
+    this.bassBus = bus(0.95);
+    this.drumBus = bus(0.75);
+
+    // A little room on the piano and drums: a short synthetic reverb
+    this.verb = ctx.createConvolver();
+    this.verb.buffer = this.makeImpulse(1.6);
+    const verbOut = ctx.createGain();
+    verbOut.gain.value = 0.22;
+    this.verb.connect(verbOut);
+    verbOut.connect(this.master);
+    const send = (src, amt) => { const g = ctx.createGain(); g.gain.value = amt; src.connect(g); g.connect(this.verb); };
+    send(this.pianoBus, 0.5);
+    send(this.drumBus, 0.25);
+
+    this.attachResumeGuards();
+    this.ready = this.renderAll();
+    return this.ready;
+  }
+
+  get now() { return this.ctx ? this.ctx.currentTime : 0; }
+
+  resume() {
+    if (this.ctx && this.ctx.state !== 'running' && !this.paused) this.ctx.resume().catch(() => {});
+  }
+
+  // iOS suspends or "interrupts" the context on a call, lock or tab switch
+  // and never resumes it by itself.
+  attachResumeGuards() {
+    const resume = () => this.resume();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
+    window.addEventListener('focus', resume);
+    document.addEventListener('pointerdown', resume, { passive: true });
+    document.addEventListener('keydown', resume);
+  }
+
+  pause() { this.paused = true; if (this.ctx) return this.ctx.suspend(); }
+  unpause() { this.paused = false; if (this.ctx) return this.ctx.resume(); }
+
+  // The audio time being heard right now (output latency included), in the
+  // context's own timeline. getOutputTimestamp is the precise way; the
+  // fallback subtracts the reported latency.
+  heardTime() {
+    const ctx = this.ctx;
+    if (!ctx) return 0;
+    if (ctx.getOutputTimestamp) {
+      const ts = ctx.getOutputTimestamp();
+      if (ts.contextTime > 0 && ts.performanceTime > 0) {
+        const t = ts.contextTime + (performance.now() - ts.performanceTime) / 1000;
+        // Never run ahead of what's been rendered, never behind by > 0.5 s
+        return Math.min(ctx.currentTime, Math.max(t, ctx.currentTime - 0.5));
+      }
+    }
+    return ctx.currentTime - (ctx.outputLatency || 0) - (ctx.baseLatency || 0);
+  }
+
+  // ── RENDERING ──
+  async renderAll() {
+    const sr = this.ctx.sampleRate;
+    for (const a of BASS_ANCHORS) this.bassBank.set(a, this.renderBass(a, sr));
+    const drumJobs = {
+      kick: () => this.renderKick(sr),
+      ride: () => this.renderRide(sr, false),
+      rideBell: () => this.renderRide(sr, true),
+      chick: () => this.renderChick(sr),
+      snare: () => this.renderSnare(sr),
+      click: () => this.renderClick(sr, 1760),
+      clickHi: () => this.renderClick(sr, 2640),
+      crash: () => this.renderCrash(sr),
+    };
+    for (const [k, f] of Object.entries(drumJobs)) this.drums[k] = await f();
+    const order = [...SAMPLE_ANCHORS].sort((a, b) => Math.abs(a - 60) - Math.abs(b - 60));
+    for (const a of order) this.piano.set(a, await this.renderPiano(a, sr));
+  }
+
+  makeImpulse(seconds) {
+    const sr = this.ctx.sampleRate;
+    const n = Math.floor(sr * seconds);
+    const buf = this.ctx.createBuffer(2, n, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      let lp = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / n;
+        lp += 0.35 * ((Math.random() * 2 - 1) - lp); // darken the tail
+        d[i] = lp * Math.pow(1 - t, 2.6) * (i < sr * 0.012 ? i / (sr * 0.012) : 1);
+      }
+    }
+    return buf;
+  }
+
+  normalise(buf, peakTo = 0.95) {
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const d = buf.getChannelData(c);
+      const n = d.length;
+      const fade = Math.min(n, Math.round(0.03 * buf.sampleRate));
+      for (let i = 0; i < fade; i++) d[n - 1 - i] *= i / fade;
+    }
+    let peak = 0;
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; }
+    }
+    if (peak > 0) {
+      const g = peakTo / peak;
+      for (let c = 0; c < buf.numberOfChannels; c++) {
+        const d = buf.getChannelData(c);
+        for (let i = 0; i < d.length; i++) d[i] *= g;
+      }
+    }
+    return buf;
+  }
+
+  // Piano: partials stretched by inharmonicity, each decaying faster than
+  // the one below, plus a band-passed noise hammer. (NoteChaser's recipe.)
+  async renderPiano(midi, sr) {
+    const f0 = midiToFreq(midi);
+    const dur = Math.max(1.4, Math.min(4.0, 340 / f0 + 1.1));
+    const oac = new OfflineAudioContext(1, Math.ceil(sr * dur), sr);
+    const out = oac.createGain();
+    out.connect(oac.destination);
+    const B = 0.0004;
+    for (let k = 1; k <= 16; k++) {
+      const f = f0 * k * Math.sqrt(1 + B * k * k);
+      if (f > sr * 0.45) break;
+      const amp = Math.pow(k, -1.4) * (k % 2 === 0 ? 0.72 : 1);
+      const decay = Math.min(dur, dur / (1 + 0.7 * (k - 1)));
+      const osc = oac.createOscillator();
+      osc.frequency.value = f;
+      const g = oac.createGain();
+      g.gain.setValueAtTime(0.0001, 0);
+      g.gain.linearRampToValueAtTime(amp, 0.004);
+      g.gain.exponentialRampToValueAtTime(amp * 0.0004, decay);
+      osc.connect(g); g.connect(out);
+      osc.start(0); osc.stop(dur);
+    }
+    const nlen = Math.ceil(sr * 0.05);
+    const nb = oac.createBuffer(1, nlen, sr);
+    const nd = nb.getChannelData(0);
+    for (let i = 0; i < nlen; i++) nd[i] = Math.random() * 2 - 1;
+    const ns = oac.createBufferSource();
+    ns.buffer = nb;
+    const bp = oac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = Math.min(f0 * 3.5, sr * 0.35);
+    bp.Q.value = 0.8;
+    const ng = oac.createGain();
+    ng.gain.setValueAtTime(0.6, 0);
+    ng.gain.exponentialRampToValueAtTime(0.0005, 0.045);
+    ns.connect(bp); bp.connect(ng); ng.connect(out);
+    ns.start(0);
+    return this.normalise(await oac.startRendering());
+  }
+
+  // Bass: Karplus-Strong plucked string, warmed with a one-pole low-pass,
+  // with a decaying sine at the fundamental for weight. Computed directly.
+  renderBass(midi, sr) {
+    const target = midiToFreq(midi);
+    const N = Math.max(2, Math.round(sr / target - 0.5));
+    const freq = sr / (N + 0.5); // what the loop actually plays
+    const dur = 2.6;
+    const n = Math.floor(sr * dur);
+    const buf = this.ctx.createBuffer(1, n, sr);
+    const d = buf.getChannelData(0);
+    // Excitation: soft noise burst, smoothed (a finger, not a pick)
+    const ring = new Float32Array(N + 1);
+    let s = 0;
+    for (let i = 0; i <= N; i++) { s += 0.5 * ((Math.random() * 2 - 1) - s); ring[i] = s; }
+    let idx = 0, lp = 0;
+    const decay = 0.9965;
+    for (let i = 0; i < n; i++) {
+      const cur = ring[idx];
+      const next = ring[(idx + 1) % (N + 1)];
+      const v = decay * 0.5 * (cur + next);
+      ring[idx] = v;
+      idx = (idx + 1) % (N + 1);
+      lp += 0.3 * (cur - lp);
+      const t = i / sr;
+      const sine = Math.sin(2 * Math.PI * freq * t) * Math.exp(-t * 1.6) * 0.55;
+      const env = Math.min(1, i / (sr * 0.004));
+      d[i] = (lp * 1.1 + sine) * env;
+    }
+    return { buf: this.normalise(buf, 0.9), freq };
+  }
+
+  async offline(dur, sr, build, channels = 1) {
+    const oac = new OfflineAudioContext(channels, Math.ceil(sr * dur), sr);
+    build(oac);
+    return this.normalise(await oac.startRendering());
+  }
+
+  noiseSource(oac, dur) {
+    const n = Math.ceil(oac.sampleRate * dur);
+    const b = oac.createBuffer(1, n, oac.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const s = oac.createBufferSource();
+    s.buffer = b;
+    return s;
+  }
+
+  renderKick(sr) {
+    return this.offline(0.4, sr, oac => {
+      const o = oac.createOscillator();
+      o.frequency.setValueAtTime(120, 0);
+      o.frequency.exponentialRampToValueAtTime(48, 0.12);
+      const g = oac.createGain();
+      g.gain.setValueAtTime(1, 0);
+      g.gain.exponentialRampToValueAtTime(0.001, 0.38);
+      o.connect(g); g.connect(oac.destination);
+      o.start(0); o.stop(0.4);
+    });
+  }
+
+  // Metallic partials (inharmonic square waves) through a high-pass: the
+  // usual way to fake a cymbal. The bell variant rings a pitched ping on top.
+  renderRide(sr, bell) {
+    const dur = bell ? 1.6 : 1.3;
+    return this.offline(dur, sr, oac => {
+      const out = oac.createGain();
+      out.gain.setValueAtTime(1, 0);
+      out.gain.exponentialRampToValueAtTime(0.001, dur);
+      const hp = oac.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 5200;
+      hp.connect(out);
+      out.connect(oac.destination);
+      [1, 1.342, 1.2312, 1.6532, 1.9523, 2.1523].forEach(r => {
+        const o = oac.createOscillator();
+        o.type = 'square';
+        o.frequency.value = 420 * r;
+        const g = oac.createGain(); g.gain.value = 0.25;
+        o.connect(g); g.connect(hp);
+        o.start(0); o.stop(dur);
+      });
+      const nz = this.noiseSource(oac, dur);
+      const nf = oac.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 9000; nf.Q.value = 0.6;
+      const ng = oac.createGain();
+      ng.gain.setValueAtTime(0.9, 0);
+      ng.gain.exponentialRampToValueAtTime(0.02, 0.08);
+      nz.connect(nf); nf.connect(ng); ng.connect(out);
+      nz.start(0);
+      if (bell) {
+        const p = oac.createOscillator(); p.frequency.value = 2380;
+        const pg = oac.createGain();
+        pg.gain.setValueAtTime(0.25, 0);
+        pg.gain.exponentialRampToValueAtTime(0.001, dur);
+        p.connect(pg); pg.connect(oac.destination);
+        p.start(0); p.stop(dur);
+      }
+    });
+  }
+
+  renderChick(sr) {
+    return this.offline(0.12, sr, oac => {
+      const nz = this.noiseSource(oac, 0.12);
+      const f = oac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 7000; f.Q.value = 1.2;
+      const g = oac.createGain();
+      g.gain.setValueAtTime(0.001, 0);
+      g.gain.linearRampToValueAtTime(1, 0.004);
+      g.gain.exponentialRampToValueAtTime(0.001, 0.09);
+      nz.connect(f); f.connect(g); g.connect(oac.destination);
+      nz.start(0);
+    });
+  }
+
+  renderSnare(sr) {
+    return this.offline(0.25, sr, oac => {
+      const nz = this.noiseSource(oac, 0.25);
+      const f = oac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.7;
+      const g = oac.createGain();
+      g.gain.setValueAtTime(1, 0);
+      g.gain.exponentialRampToValueAtTime(0.001, 0.2);
+      nz.connect(f); f.connect(g); g.connect(oac.destination);
+      nz.start(0);
+      const o = oac.createOscillator(); o.frequency.value = 190;
+      const og = oac.createGain();
+      og.gain.setValueAtTime(0.5, 0);
+      og.gain.exponentialRampToValueAtTime(0.001, 0.08);
+      o.connect(og); og.connect(oac.destination);
+      o.start(0); o.stop(0.1);
+    });
+  }
+
+  renderCrash(sr) {
+    return this.offline(2.2, sr, oac => {
+      const nz = this.noiseSource(oac, 2.2);
+      const f = oac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 4000;
+      const g = oac.createGain();
+      g.gain.setValueAtTime(1, 0);
+      g.gain.exponentialRampToValueAtTime(0.001, 2.1);
+      nz.connect(f); f.connect(g); g.connect(oac.destination);
+      nz.start(0);
+    });
+  }
+
+  renderClick(sr, freq) {
+    return this.offline(0.05, sr, oac => {
+      const o = oac.createOscillator(); o.frequency.value = freq;
+      const g = oac.createGain();
+      g.gain.setValueAtTime(1, 0);
+      g.gain.exponentialRampToValueAtTime(0.001, 0.045);
+      o.connect(g); g.connect(oac.destination);
+      o.start(0); o.stop(0.05);
+    });
+  }
+
+  // ── PLAYBACK ──
+  playBuffer(buf, when, { rate = 1, level = 1, dur = null, bus = this.drumBus, pan = 0 } = {}) {
+    const ctx = this.ctx;
+    const start = Math.max(when, ctx.currentTime);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(level, start);
+    let node = g;
+    if (pan && ctx.createStereoPanner) {
+      const p = ctx.createStereoPanner(); p.pan.value = pan;
+      g.connect(p); node = p;
+    }
+    src.connect(g);
+    node.connect(bus);
+    const natural = buf.duration / rate;
+    const end = dur == null ? natural : Math.min(dur, natural);
+    if (dur != null && dur < natural) {
+      const fade = Math.min(0.08, end * 0.4);
+      g.gain.setValueAtTime(level, start + end - fade);
+      g.gain.exponentialRampToValueAtTime(0.0008, start + end);
+    }
+    src.start(start);
+    src.stop(start + end + 0.02);
+    return {
+      start, src, gain: g,
+      stop(at) {
+        const t = Math.max(at, ctx.currentTime);
+        try {
+          g.gain.cancelScheduledValues(t);
+          g.gain.setValueAtTime(g.gain.value || level, t);
+          g.gain.exponentialRampToValueAtTime(0.0008, t + 0.03);
+          src.stop(t + 0.05);
+        } catch (e) { /* already stopped */ }
+      },
+    };
+  }
+
+  drum(name, when, level = 1, pan = 0) {
+    const b = this.drums[name];
+    if (b) this.playBuffer(b, when, { level, pan });
+  }
+
+  pianoNote(midi, when, dur, level) {
+    let best = null;
+    for (const a of this.piano.keys()) if (best === null || Math.abs(midi - a) < Math.abs(midi - best)) best = a;
+    if (best === null) return;
+    this.playBuffer(this.piano.get(best), when, {
+      rate: Math.pow(2, (midi - best) / 12), level, dur, bus: this.pianoBus,
+      pan: Math.max(-0.4, Math.min(0.4, (midi - 64) / 40)),
+    });
+  }
+
+  chord(notes, when, dur, vel = 1) {
+    const level = 0.3 * vel / Math.sqrt(notes.length);
+    notes.forEach((n, i) => this.pianoNote(n, when + i * 0.004, dur, level)); // a hair of roll
+  }
+
+  bass(midi, when, dur, level = 0.9) {
+    let best = BASS_ANCHORS[0];
+    for (const a of BASS_ANCHORS) if (Math.abs(midi - a) < Math.abs(midi - best)) best = a;
+    const { buf, freq } = this.bassBank.get(best);
+    return this.playBuffer(buf, when, { rate: midiToFreq(midi) / freq, level, dur, bus: this.bassBus });
+  }
+}
+
+export const audio = new Audio();

@@ -1,0 +1,180 @@
+// Root Rider — gameplay: where you are, judging, score, mastery.
+//
+// Your lane is a scale degree. At each gate (a downbeat) the lane you were
+// in when you *heard* that downbeat is judged against the chord's root.
+// Inputs are timed on the heard clock (output latency and the calibration
+// offset taken out), so a phone's slow audio output doesn't count against
+// you.
+
+import { SCALE_DEGREES } from './theory.js';
+
+const MAX_SHIELDS = 3;
+const GRACE_SEC = 0.2;
+
+// ── MASTERY (label fading) ──
+// Each degree earns mastery as you hit it; its lane label fades out as it
+// grows, and comes back when you start missing it. Stored across sessions.
+const MASTERY_KEY = 'rootrider_mastery';
+export const mastery = {
+  m: (() => { try { return JSON.parse(localStorage.getItem(MASTERY_KEY)) || {}; } catch (e) { return {}; } })(),
+  get(deg) { return this.m[deg] || 0; },
+  hit(deg, amt) { this.m[deg] = Math.min(30, this.get(deg) + amt); },
+  miss(deg) { this.m[deg] = Math.max(0, this.get(deg) - 4); },
+  // 1 = label fully visible; fades from 6 to 16 mastery
+  opacity(deg) { return Math.max(0, Math.min(1, 1 - (this.get(deg) - 6) / 10)); },
+  save() { try { localStorage.setItem(MASTERY_KEY, JSON.stringify(this.m)); } catch (e) {} },
+  reset() { this.m = {}; this.save(); },
+};
+
+export class Game {
+  constructor({ song, conductor, bot = null, onEvent = () => {} }) {
+    this.song = song;
+    this.conductor = conductor;
+    this.bot = bot; // null | 'perfect' | 'sloppy' | 'wrong'
+    this.onEvent = onEvent;
+    this.deg = 0;
+    this.lanes = song.stages[song.stageIdx].lanes;
+    this.history = [{ beat: -Infinity, deg: 0 }];
+    this.judgeIdx = 0;
+    this.score = 0;
+    this.combo = 0;
+    this.bestCombo = 0;
+    this.shields = MAX_SHIELDS;
+    this.over = false;
+    this.stage = song.stageIdx;
+    this.stats = { hit: 0, late: 0, miss: 0, byDeg: {}, confusions: {} };
+    this.lastBeat = 0;
+  }
+
+  get mult() { return Math.min(4, 1 + Math.floor(this.combo / 4)); }
+
+  setDegree(deg) {
+    if (deg === this.deg || this.over) return;
+    this.deg = deg;
+    this.history.push({ beat: this.conductor.heardBeat(), deg });
+    if (this.history.length > 64) this.history.splice(1, this.history.length - 64);
+    this.conductor.onLaneChange(deg);
+    this.onEvent('move', { deg });
+  }
+
+  step(dir) {
+    const lanes = this.lanes;
+    let i = lanes.indexOf(this.deg);
+    if (i < 0) i = 0;
+    const j = Math.max(0, Math.min(lanes.length - 1, i + dir));
+    this.setDegree(lanes[j]);
+  }
+
+  // 1–7 on the keyboard: jump straight to that scale degree, if it's a lane
+  jumpToScaleDegree(n) {
+    const deg = SCALE_DEGREES[n - 1];
+    if (deg !== undefined && this.lanes.includes(deg)) this.setDegree(deg);
+  }
+
+  laneAt(beat) {
+    for (let i = this.history.length - 1; i >= 0; i--) {
+      if (this.history[i].beat <= beat) return this.history[i].deg;
+    }
+    return this.history[0].deg;
+  }
+
+  update() {
+    if (this.over) return;
+    const song = this.song;
+    const pb = this.conductor.heardBeat();
+    this.lastBeat = pb;
+
+    // The road's lanes are those of the chord coming up
+    const upcoming = song.gates.find(g => g.beat >= pb - 0.5);
+    if (upcoming && upcoming.lanes !== this.lanes) {
+      this.lanes = upcoming.lanes;
+      if (!this.lanes.includes(this.deg)) this.setDegree(0);
+    }
+
+    if (this.bot) this.botSteer(pb);
+
+    while (this.judgeIdx < song.gates.length) {
+      const g = song.gates[this.judgeIdx];
+      if (pb < g.beat) break;
+      const graceBeats = Math.min(0.5, GRACE_SEC / song.spbAt(g.beat));
+
+      if (g.stageStart && g.stage !== this.stage) {
+        this.stage = g.stage;
+        this.shields = Math.min(MAX_SHIELDS, this.shields + 1);
+        this.onEvent('stage', { gate: g });
+      } else if (g.stageStart) {
+        this.onEvent('stage', { gate: g });
+      }
+      if (g.keyStart) this.onEvent('key', { gate: g });
+
+      if (g.free) {
+        const home = this.laneAt(g.beat) === 0;
+        g.result = 'free';
+        if (home) this.score += 25;
+        this.onEvent('judge', { gate: g, result: 'free', home });
+        this.judgeIdx++;
+        continue;
+      }
+
+      const atGate = this.laneAt(g.beat);
+      let result = null;
+      if (atGate === g.deg) result = 'hit';
+      else if (this.deg === g.deg && pb <= g.beat + graceBeats) result = 'late';
+      else if (pb > g.beat + graceBeats) result = 'miss';
+      if (!result) break; // still inside the grace window
+
+      g.result = result;
+      g.got = atGate;
+      this.record(g, result, atGate);
+      this.judgeIdx++;
+      if (g.phraseEnd) this.onEvent('phrase', { gate: g });
+      if (this.over) return;
+    }
+  }
+
+  record(g, result, got) {
+    const s = this.stats;
+    const d = s.byDeg[g.deg] || (s.byDeg[g.deg] = { hit: 0, late: 0, miss: 0 });
+    d[result]++;
+    s[result]++;
+    let points = 0;
+    if (result === 'miss') {
+      this.combo = 0;
+      this.shields--;
+      mastery.miss(g.deg);
+      const k = g.deg + '>' + got;
+      s.confusions[k] = (s.confusions[k] || 0) + 1;
+    } else {
+      points = (result === 'hit' ? 100 : 50) * this.mult;
+      this.score += points;
+      this.combo++;
+      this.bestCombo = Math.max(this.bestCombo, this.combo);
+      mastery.hit(g.deg, result === 'hit' ? 1 : 0.5);
+      if (this.combo % 12 === 0 && this.shields < MAX_SHIELDS) {
+        this.shields++;
+        this.onEvent('shield', {});
+      }
+    }
+    this.onEvent('judge', { gate: g, result, got, points });
+    if (this.shields <= 0) {
+      this.over = true;
+      mastery.save();
+      this.onEvent('over', {});
+    }
+  }
+
+  // Test driver: steers to the right lane shortly before each gate
+  botSteer(pb) {
+    const g = this.song.gates.slice(this.judgeIdx).find(x => !x.free && x.beat > pb);
+    if (!g) return;
+    if (pb >= g.beat - 0.6 && this.deg !== g.deg && !g.botDone) {
+      g.botDone = true;
+      if (this.bot === 'wrong' || (this.bot === 'sloppy' && Math.random() < 0.3)) {
+        const wrong = this.lanes.filter(d => d !== g.deg);
+        this.setDegree(wrong[Math.floor(Math.random() * wrong.length)]);
+      } else {
+        this.setDegree(g.deg);
+      }
+    }
+  }
+}

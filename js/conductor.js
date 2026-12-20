@@ -1,0 +1,138 @@
+// Root Rider — the conductor: turns the song chart into scheduled audio.
+//
+// A short-lookahead scheduler (the "two clocks" pattern): a timer wakes
+// every ~20 ms and hands anything due in the next window to the audio clock
+// at its exact time. The bass is decided as late as possible, from the lane
+// you're in, because the bass is you.
+
+import { audio } from './audio.js';
+import { bassMidi } from './theory.js';
+
+const LOOKAHEAD = 0.12;      // seconds, for drums and piano
+const BASS_LOOKAHEAD = 0.035; // the bass waits for your steering
+
+export class Conductor {
+  constructor(song, { getDegree, calib = 0 }) {
+    this.song = song;
+    this.getDegree = getDegree; // () => degree of the lane you're in
+    this.calib = calib;
+    this.t0 = 0;
+    this.drumBeat = 0;  // next beat whose drums aren't scheduled
+    this.compIdx = 0;
+    this.bassIdx = 0;
+    this.timer = null;
+    this.liveBass = null; // { voice, ev, midi, at }
+    this.beatHits = [];   // heard times of beats, for visuals
+  }
+
+  start() {
+    this.t0 = audio.now + 0.25;
+    this.timer = setInterval(() => this.tick(), 20);
+    this.tick();
+  }
+
+  stop() {
+    clearInterval(this.timer);
+    this.timer = null;
+    if (audio.master && audio.ctx) {
+      const t = audio.now;
+      audio.master.gain.cancelScheduledValues(t);
+      audio.master.gain.setValueAtTime(audio.master.gain.value, t);
+      audio.master.gain.linearRampToValueAtTime(0, t + 0.6);
+      audio.master.gain.setValueAtTime(0.9, t + 0.9);
+    }
+  }
+
+  // Song time (seconds) of what the player is hearing now
+  heardSongTime() {
+    return audio.heardTime() - this.t0 - this.calib;
+  }
+  heardBeat() { return this.song.beatAt(this.heardSongTime()); }
+
+  at(beat) { return this.t0 + this.song.timeOf(beat); }
+
+  tick() {
+    const song = this.song;
+    const now = audio.now;
+    const horizon = now + LOOKAHEAD;
+    song.ensure(song.beatAt(horizon - this.t0) + 40);
+
+    // Drums
+    while (this.at(this.drumBeat) < horizon) {
+      this.scheduleDrums(this.drumBeat);
+      this.drumBeat++;
+    }
+
+    // Piano
+    while (this.compIdx < song.comp.length && this.at(song.comp[this.compIdx].beat) < horizon) {
+      const ev = song.comp[this.compIdx++];
+      const spb = song.spbAt(ev.beat);
+      audio.chord(ev.notes, this.at(ev.beat), ev.dur * spb, ev.vel);
+    }
+
+    // Bass — you
+    while (this.bassIdx < song.bass.length && this.at(song.bass[this.bassIdx].beat) < now + BASS_LOOKAHEAD) {
+      const ev = song.bass[this.bassIdx++];
+      const deg = ev.gate.free ? 0 : this.getDegree();
+      this.playBass(ev, deg, this.at(ev.beat));
+    }
+  }
+
+  playBass(ev, deg, when) {
+    const midi = bassMidi(ev.gate.key, deg);
+    const dur = ev.dur * this.song.spbAt(ev.beat);
+    const voice = audio.bass(midi, when, dur, ev.first ? 0.95 : 0.8);
+    this.liveBass = { voice, ev, midi, at: when, deg };
+  }
+
+  // You changed lane. If a bass note has only just started (or is about to),
+  // slide it to the new lane: a late fix should sound like a late fix, not
+  // like the wrong note ringing on.
+  onLaneChange(deg) {
+    const lb = this.liveBass;
+    if (!lb || lb.ev.gate.free || lb.deg === deg) return;
+    const now = audio.now;
+    if (now - lb.at > 0.22) return;
+    lb.voice.stop(now);
+    const remaining = lb.ev.dur * this.song.spbAt(lb.ev.beat) - Math.max(0, now - lb.at);
+    if (remaining < 0.15) return;
+    const midi = bassMidi(lb.ev.gate.key, deg);
+    const voice = audio.bass(midi, Math.max(now, lb.at), remaining, lb.ev.first ? 0.95 : 0.8);
+    this.liveBass = { voice, ev: lb.ev, midi, at: Math.max(now, lb.at), deg };
+  }
+
+  // A light jazz groove: ride on every beat with the swung skip on 2 and 4,
+  // hi-hat foot on 2 and 4, a feathered kick, the odd snare comment.
+  scheduleDrums(n) {
+    const song = this.song;
+    const t = this.at(n);
+    const spb = song.spbAt(n);
+    const b = n % 4;
+    if (n < 4) { // count-in: sticks
+      audio.drum(b === 0 ? 'clickHi' : 'click', t, 0.6);
+      audio.drum('chick', t, 0.5, 0.3);
+      return;
+    }
+    const gate = this.gateStartingAt(n);
+    if (gate && gate.stageStart && n > 4) audio.drum('crash', t, 0.35, -0.3);
+    audio.drum(b === 0 && gate && gate.keyStart ? 'rideBell' : 'ride', t, b % 2 ? 0.5 : 0.38, 0.25);
+    if (b % 2) {
+      audio.drum('ride', t + spb * 2 / 3, 0.28, 0.25);
+      audio.drum('chick', t, 0.45, 0.3);
+    }
+    audio.drum('kick', t, b === 0 ? 0.55 : 0.3);
+    if (b === 3 && Math.random() < 0.3) audio.drum('snare', t + spb * 2 / 3, 0.18, -0.15);
+    if (b === 1 && Math.random() < 0.12) audio.drum('snare', t + spb * 2 / 3, 0.14, -0.15);
+    this.beatHits.push({ beat: n });
+    if (this.beatHits.length > 16) this.beatHits.shift();
+  }
+
+  gateStartingAt(n) {
+    const g = this.song.gates;
+    for (let i = g.length - 1; i >= 0; i--) {
+      if (g[i].beat === n) return g[i];
+      if (g[i].beat < n) return null;
+    }
+    return null;
+  }
+}

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1a0b33">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Root Rider</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="view"></canvas>
+    <div id="touch"></div>
+
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div id="score">0</div>
+        <div id="combo"><span id="mult">×1</span> <span id="comboN"></span></div>
+      </div>
+      <div class="hud-center">
+        <div id="stageName"></div>
+        <div id="keyName"></div>
+        <div id="stageBar"><div id="stageFill"></div></div>
+      </div>
+      <div class="hud-right">
+        <div id="shields"></div>
+        <button id="pauseBtn" aria-label="Pause">❚❚</button>
+      </div>
+    </div>
+
+    <div id="judge"></div>
+    <div id="banner"></div>
+    <div id="sign"></div>
+    <div id="hint" class="hidden"></div>
+
+    <!-- Title -->
+    <section id="title" class="screen">
+      <div class="panel">
+        <h1>ROOT<span>RIDER</span></h1>
+        <p class="tag">The band has no bass player. <b>You</b> are the bass.<br>Steer onto the root of every chord — by ear.</p>
+        <button id="playBtn" class="primary">Ride</button>
+        <div id="stagePick"></div>
+        <div class="row">
+          <button id="howBtn">How to play</button>
+          <button id="calBtn">Calibrate</button>
+        </div>
+        <div id="how" class="hidden">
+          <p>A trio plays: drums and a piano. No bass — that's you. Every glowing <b>gate</b> sits on a downbeat. Be in the lane of the chord's <b>root</b> when it lands, and your bass note locks in with the band. Wrong lane, and you'll hear it.</p>
+          <p>Lanes are scale degrees: <b>I</b> is home. Each new key starts with a free <b>HOME</b> chord so you can hear where I is. The shimmering stretch before a gate is when the piano plays the next chord — listen there.</p>
+          <p>Lane labels fade out as you master each degree, and come back if you start missing it.</p>
+          <p><b>Phone:</b> swipe left/right, or tap a lane. <b>Keyboard:</b> ← → (or A D), 1–7 jumps to a degree, P pauses.</p>
+        </div>
+        <p id="bestLine" class="small"></p>
+      </div>
+    </section>
+
+    <!-- Loading -->
+    <section id="loading" class="screen hidden">
+      <div class="panel"><p class="tag">Tuning the band…</p></div>
+    </section>
+
+    <!-- Pause -->
+    <section id="pause" class="screen hidden">
+      <div class="panel">
+        <h2>Paused</h2>
+        <button id="resumeBtn" class="primary">Resume</button>
+        <button id="quitBtn">Quit</button>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section id="results" class="screen hidden">
+      <div class="panel">
+        <h2 id="resTitle">Out of shields</h2>
+        <div id="resScore"></div>
+        <div id="resLines"></div>
+        <div id="resEars"></div>
+        <div class="row">
+          <button id="againBtn" class="primary">Ride again</button>
+          <button id="menuBtn">Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Calibration -->
+    <section id="calib" class="screen hidden">
+      <div class="panel">
+        <h2>Calibrate timing</h2>
+        <p class="tag">Tap anywhere (or press Space) on every click. Headphones on, if that's how you play.</p>
+        <div id="calDots"></div>
+        <p id="calMsg" class="small"></p>
+        <div class="row">
+          <button id="calStart" class="primary">Start</button>
+          <button id="calDone">Done</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
