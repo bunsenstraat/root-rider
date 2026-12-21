@@ -6,8 +6,9 @@ import { Conductor } from './conductor.js';
 import { Game, mastery } from './game.js';
 import { World } from './scene.js';
 import { STAGES } from './stages.js';
-import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc } from './theory.js';
+import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions } from './theory.js';
 import { TUTORIAL_STAGE, tutorialScript } from './tutorial.js';
+import { sf2Active, sf2Voice, sf2Install, sf2Uninstall, sf2Store, sf2Load, sf2Forget, sf2SelectPreset, sf2Info, SF2_PRESET_STORAGE_KEY } from './soundfont.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -78,6 +79,78 @@ function setupBassSliders() {
   }
 }
 setupBassSliders();
+
+// ── SOUNDFONT PIANO ──
+audio.pianoOverride = (midi, when, dur, level) => sf2Active() && sf2Voice(midi, when, dur, level);
+const fmtSize = b => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.round(b / 1e3)} KB`);
+
+function sf2Refresh(note, warn) {
+  const info = sf2Active() ? sf2Info() : null;
+  $('sf2Status').textContent = info ? info.name : 'Built-in piano';
+  $('sf2Status').title = info ? info.name : '';
+  $('sf2RemoveBtn').classList.toggle('hidden', !info);
+  const sel = $('sf2Preset');
+  sel.classList.toggle('hidden', !info || info.presets.length < 2);
+  if (info && info.presets.length > 1) {
+    sel.innerHTML = '';
+    for (const p of info.presets) sel.add(new Option(`${String(p.bank).padStart(3, '0')}:${String(p.program).padStart(3, '0')} ${p.name}`, String(p.index)));
+    sel.value = String(info.presetIdx);
+  }
+  if (note !== undefined) {
+    $('sf2Note').textContent = note;
+    $('sf2Note').classList.toggle('warn', !!warn);
+  }
+}
+
+// What you just loaded, playing a voice-led ii-V-I in A/B/C positions
+async function sf2Audition() {
+  await audio.init();
+  await audio.ready;
+  const chords = [[2, 'm7'], [7, '7'], [0, 'Maj7']].map(([d, q]) => ({ pc: d, quality: q }));
+  const t = audio.now + 0.1;
+  planPositions(chords).forEach((v, i) => audio.chord([v.root, ...v.upper], t + i * 0.9, i === 2 ? 2.2 : 0.85, 0.9));
+}
+
+$('sf2LoadBtn').onclick = () => $('sf2File').click();
+$('sf2File').onchange = async () => {
+  const input = $('sf2File');
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  sf2Refresh(`Loading ${file.name} (${fmtSize(file.size)})…`);
+  try {
+    sf2Install(await file.arrayBuffer(), file.name);
+  } catch (e) {
+    sf2Refresh(e.message || 'Couldn’t read that file.', true);
+    return;
+  }
+  let stored = true;
+  try { await sf2Store(file); } catch (e) { stored = false; }
+  sf2Refresh(stored
+    ? `Loaded (${fmtSize(file.size)}). Kept in this browser only, never uploaded — NoteChaser on this site uses it too.`
+    : 'Loaded for this visit; the browser wouldn’t store a file this size.', !stored);
+  sf2Audition();
+};
+$('sf2Preset').onchange = () => {
+  const ok = sf2SelectPreset(+$('sf2Preset').value);
+  sf2Refresh(ok ? '' : 'That preset has no playable notes — pick another.', !ok);
+  if (ok) sf2Audition();
+};
+$('sf2RemoveBtn').onclick = async () => {
+  sf2Uninstall();
+  try { localStorage.removeItem(SF2_PRESET_STORAGE_KEY); } catch (e) {}
+  try { await sf2Forget(); } catch (e) {}
+  sf2Refresh('Back to the built-in piano (also removed for NoteChaser on this site).');
+};
+// A font saved earlier (here or in NoteChaser) comes back on load
+(async () => {
+  try {
+    const rec = await sf2Load();
+    if (rec && rec.blob) { sf2Install(await rec.blob.arrayBuffer(), rec.name); sf2Refresh(''); }
+  } catch (e) {
+    sf2Refresh('The saved SoundFont couldn’t be loaded — using the built-in piano.', true);
+  }
+})();
 
 $('howBtn').onclick = () => $('how').classList.toggle('hidden');
 // First time: Ride starts the guided first ride
@@ -189,10 +262,11 @@ function onEvent(type, data) {
       if (data.home) popJudge('HOME', '#ffd27a', `key of ${KEY_NAMES[g.key]}`);
     } else {
       stageDone++;
-      if (data.result === 'ahead') popJudge('AHEAD!', '#ffd27a', `${g.numeral} · ${g.symbol}`);
-      else if (data.result === 'hit') popJudge('ROOT!', '#6bffb0', `${g.numeral} · ${g.symbol}`);
-      else if (data.result === 'late') popJudge('LATE', '#c8ff6b', `${g.numeral} · ${g.symbol}`);
-      else popJudge('MISS', '#ff3b5c', `it was ${g.numeral} · ${g.symbol}`);
+      const name = `${g.numeral} · ${g.symbol} <span class="pos">${g.form}</span>`;
+      if (data.result === 'ahead') popJudge('AHEAD!', '#ffd27a', name);
+      else if (data.result === 'hit') popJudge('ROOT!', '#6bffb0', name);
+      else if (data.result === 'late') popJudge('LATE', '#c8ff6b', name);
+      else popJudge('MISS', '#ff3b5c', `it was ${name}`);
       if (stageDone >= 3) $('hint').classList.add('hidden');
     }
     updateHud();

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Song } from '../js/song.js';
 import { STAGES } from '../js/stages.js';
-import { planVoicings, ROOTLESS } from '../js/theory.js';
+import { planVoicings, ROOTLESS, planPositions, PROGRESSIONS, CHORD_TONES, pc } from '../js/theory.js';
 
 function seeded(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
 
@@ -107,6 +107,30 @@ test('piano comps in swing time: hits on beats or swung eighths only', () => {
     for (const c of s.comp) {
       const frac = ((c.beat % 1) + 1) % 1;
       assert.ok(frac < 1e-9 || Math.abs(frac - 2 / 3) < 1e-9, `stage ${st}: hit at ${c.beat}`);
+    }
+  }
+});
+
+test('A/B/C positions: in range, alternate on 4ths, ii-V-I guide tones resolve', () => {
+  for (const [name, prog] of Object.entries(PROGRESSIONS)) {
+    for (let key = 0; key < 12; key++) {
+      const ch = prog.map(([d, q]) => ({ pc: pc(key + d), quality: q }));
+      const v = planPositions(ch);
+      v.forEach((x, i) => {
+        assert.ok(x.root >= 38 && x.root <= 56 && x.upper[0] >= 48 && x.upper[2] <= 79, `${name} in ${key}: range`);
+        assert.equal(pc(x.root), ch[i].pc, 'root is the root');
+        if (i && [5, 7].includes(pc(ch[i].pc - ch[i - 1].pc))) assert.notEqual(x.form, v[i - 1].form, `${name}: alternate on a 4th`);
+      });
+    }
+  }
+  for (let key = 0; key < 12; key++) {
+    const ch = PROGRESSIONS['ii-V-I'].map(([d, q]) => ({ pc: pc(key + d), quality: q }));
+    const v = planPositions(ch);
+    for (let i = 1; i < 3; i++) {
+      const t7 = pc(ch[i - 1].pc + 10);
+      const k = v[i - 1].upper.findIndex(n => pc(n) === t7);
+      const d = v[i].upper[k] - v[i - 1].upper[k];
+      assert.ok(d === -1 || d === -2, `ii-V-I in ${key}: ♭7 resolves down (${d})`);
     }
   }
 });

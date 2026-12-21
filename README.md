@@ -47,11 +47,24 @@ shields, nothing saved to your mastery.
 
 | # | Stage | Lanes | What changes |
 |---|-------|-------|--------------|
-| 1 | Home Lights | I IV V | Call-and-answer: a whole bar to listen; piano plays the root too. 88 bpm |
-| 2 | Two-Five Junction | I ii IV V vi | Rootless voicings — the root is only implied. ii-V-I, turnarounds… |
+| 1 | Home Lights | I IV V | Call-and-answer: a whole bar to listen. 88 bpm |
+| 2 | Two-Five Junction | I ii IV V vi | ii-V-I, turnarounds and friends, voice-led in A/B/C positions |
 | 3 | Night Shift | + iii | One chord per bar, called two beats early; progressions repeat |
 | 4 | Pushed | same | Called one beat early (new progressions still get two) |
 | 5 | Ahead of the Band | same | A swung-eighth anticipation, like a real comper, with a wider late window. A quick ear survives on LATE; knowing the changes scores AHEAD. Endless, speeding up |
+
+### The piano
+
+- **A/B/C positions, voice-led.** The piano comps in your A/B/C system
+  (root in the left hand; A = 1 3 5 7, B = 1 7 3 5, C = 1 5 7 3). Each
+  phrase is planned as a whole: the upper voices move as little as possible,
+  the position alternates when the root moves by a 4th, and ♭7ths resolve
+  down by step (vi→ii G→F, ii→V C→B, V→I F→E). `node tools/voicings.mjs`
+  prints every progression's voicings. The pop-up after each chord shows its
+  position.
+- **Your own SoundFont.** *Load .sf2…* on the title screen. Parsed in the
+  browser, never uploaded, kept in this browser — shared with NoteChaser,
+  which lives on the same site, so a piano loaded in either app is in both.
 
 ### Controls
 
@@ -120,8 +133,9 @@ npm test
   ground are one shader-drawn plane.
 - `js/tutorial.js` — the first ride's script (phrases, captions, per-chord
   modes: auto / wrong / guided / late / solo).
-- `js/theory.js`, `js/stages.js` — progressions, rootless A/B voicings with a
-  voice-leading planner (ported from NoteChaser), stage definitions.
+- `js/theory.js`, `js/stages.js` — progressions, the A/B/C position
+  voice-leading planner, stage definitions.
+- `js/soundfont.js` — NoteChaser's .sf2 player, as a module.
 - `vendor/three.module.min.js` — Three.js r187, bundled and minified (MIT,
   see `vendor/three.LICENSE`).
 
@@ -131,6 +145,5 @@ npm test
 - Minor-key world (iiø-V-i), then side streets: ♭II (tritone sub), ♭VII
   (backdoor), secondary dominants; a Coltrane overpass where the road swings
   to a key a major third away.
-- Comping in A/B/C positions; walking bass in 4 at higher stages.
+- Walking bass in 4 at higher stages; a rootless-piano hard mode.
 - Exit signs you pick by progression name.
-- Load a user's .sf2 piano (NoteChaser's `soundfont.js`).

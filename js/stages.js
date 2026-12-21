@@ -10,7 +10,9 @@
 //                bar to think; 1/3 — a swung eighth — is a real pianist's
 //                anticipation, and
 //                from there you're steering by knowing the progression.
-//   rootInComp   the piano plays the root too (training wheels)
+//   rootInComp   the piano's left hand plays the root (A/B/C positions are
+//                root + three upper voices); false would leave only the
+//                upper structure — kept for a possible hard mode
 //   gates        chords to ride before the next stage (null = endless)
 //   ramp         bpm added per phrase within the stage
 //   grace        seconds after the downbeat a late fix still counts (0.2)
@@ -24,28 +26,28 @@ const S3 = [...S2, 'iii-vi-ii-V', 'I-iii-IV-V'];
 
 export const STAGES = [
   {
-    name: 'Home Lights', blurb: 'Three lanes: home (I), away (IV), tension (V). The piano gives you a whole bar to listen.',
+    name: 'Home Lights', blurb: 'Three lanes: home (I), away (IV), tension (V). The piano plays each chord a whole bar before you need to be there.',
     lanes: [0, 5, 7], progs: S1, barsPerChord: 2, lead: 4, rootInComp: true,
     bpm: 88, ramp: 1, gates: 8, keyEvery: 2,
   },
   {
-    name: 'Two-Five Junction', blurb: 'Five lanes, and the piano drops the root: rootless voicings, like a real comper. You are the bass.',
-    lanes: [0, 2, 5, 7, 9], progs: S2, barsPerChord: 2, lead: 4, rootInComp: false,
+    name: 'Two-Five Junction', blurb: 'Five lanes: ii-V-I, turnarounds and friends. Listen to how the piano’s A/B/C positions move from chord to chord.',
+    lanes: [0, 2, 5, 7, 9], progs: S2, barsPerChord: 2, lead: 4, rootInComp: true,
     bpm: 88, ramp: 1, gates: 12, keyEvery: 2,
   },
   {
     name: 'Night Shift', blurb: 'One chord per bar, called two beats early. iii joins the road. Each progression now plays twice — the second time, be in the lane before the piano plays it.',
-    lanes: [0, 2, 4, 5, 7, 9], progs: S3, barsPerChord: 1, lead: 2, rootInComp: false,
+    lanes: [0, 2, 4, 5, 7, 9], progs: S3, barsPerChord: 1, lead: 2, rootInComp: true,
     bpm: 96, ramp: 1, gates: 16, keyEvery: 2, repeats: 2,
   },
   {
     name: 'Pushed', blurb: 'Called one beat early. A new progression still gets two beats; on the repeat, ride ahead of it.',
-    lanes: [0, 2, 4, 5, 7, 9], progs: S3, barsPerChord: 1, lead: 1, rootInComp: false,
+    lanes: [0, 2, 4, 5, 7, 9], progs: S3, barsPerChord: 1, lead: 1, rootInComp: true,
     bpm: 100, ramp: 1, gates: 18, keyEvery: 2, repeats: 2,
   },
   {
     name: 'Ahead of the Band', blurb: 'Anticipation, like a real comper: the chord comes a swung eighth early. React and you’ll be late; know the changes and you’ll be ahead. Endless, and it speeds up.',
-    lanes: [0, 2, 4, 5, 7, 9], progs: S3, barsPerChord: 1, lead: 1 / 3, rootInComp: false,
+    lanes: [0, 2, 4, 5, 7, 9], progs: S3, barsPerChord: 1, lead: 1 / 3, rootInComp: true,
     bpm: 104, ramp: 2, maxBpm: 160, gates: null, keyEvery: 2, repeats: 2, grace: 0.32,
   },
 ];

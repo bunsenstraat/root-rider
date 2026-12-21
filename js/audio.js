@@ -409,7 +409,10 @@ class Audio {
     if (b) this.playBuffer(b, when, { level, pan });
   }
 
+  // A loaded SoundFont replaces the built-in piano (set by soundfont.js
+  // users; returns falsy for keys the font doesn't cover)
   pianoNote(midi, when, dur, level) {
+    if (this.pianoOverride && this.pianoOverride(midi, Math.max(when, this.ctx.currentTime), dur, level)) return;
     let best = null;
     for (const a of this.piano.keys()) if (best === null || Math.abs(midi - a) < Math.abs(midi - best)) best = a;
     if (best === null) return;

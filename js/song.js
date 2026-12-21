@@ -12,7 +12,7 @@
 // Each key starts with a free "home" chord: the tonic, with the bass on it
 // whatever lane you're in, so you know where I is before the band moves.
 
-import { PROGRESSIONS, NUMERALS, planVoicings, pc, chordSymbol, KEY_NAMES } from './theory.js';
+import { PROGRESSIONS, NUMERALS, planPositions, pc, chordSymbol, KEY_NAMES } from './theory.js';
 import { STAGES } from './stages.js';
 
 export class Song {
@@ -35,7 +35,7 @@ export class Song {
     this.key = Math.floor(rng() * 12);
     this.phrasesInKey = 0;
     this.nextGate = 4;          // one bar of count-in first
-    this.prevVoicing = null;
+    this.prevVoicing = null;    // { v, chord }: the last voicing, so phrases join smoothly
     this.lastProg = null;
     this.open = null;           // newest chord: its end isn't known yet
     this.forceKeyChange = true; // every stage starts with a home chord
@@ -129,11 +129,10 @@ export class Song {
     const firstCall = this.nextGate - leads[0];
     this.setTempo(Math.floor(firstCall / 4) * 4, bpm);
 
-    const voicings = planVoicings(
-      chords.map(c => ({ pc: pc(this.key + c.deg), quality: c.q })),
-      this.prevVoicing,
-    );
-    this.prevVoicing = voicings[voicings.length - 1];
+    // The piano voice-leads the whole phrase in A/B/C positions
+    const chordList = chords.map(c => ({ pc: pc(this.key + c.deg), quality: c.q }));
+    const voicings = planPositions(chordList, this.prevVoicing);
+    this.prevVoicing = { v: voicings[voicings.length - 1], chord: chordList[chordList.length - 1] };
 
     const L = st.barsPerChord * 4;
     const phrase = {
@@ -147,8 +146,8 @@ export class Song {
         g += prev.free ? 4 * Math.ceil((4 + leads[i]) / 4) : L;
       }
       const call = g - leads[i];
-      const notes = voicings[i].slice();
-      if (st.rootInComp) notes.unshift(48 + pc(this.key + c.deg));
+      const v = voicings[i];
+      const notes = st.rootInComp ? [v.root, ...v.upper] : v.upper.slice();
       const gate = {
         idx: this.gates.length,
         beat: g, call, end: null,
@@ -161,6 +160,7 @@ export class Song {
         stageStart: newStage && i === 0,
         keyStart: keyChange && i === 0,
         notes,
+        form: v.form,
         phrase,
         phraseEnd: i === chords.length - 1,
         tut: spec ? (spec.modes ? spec.modes[i] : spec.mode) : null,

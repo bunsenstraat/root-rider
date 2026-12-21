@@ -58,6 +58,14 @@
           <p><b>Phone:</b> swipe left/right, or tap a lane. <b>Keyboard:</b> ← → (or A D), 1–7 jumps to a degree, P pauses.</p>
         </div>
         <label class="vol">Bass volume <input type="range" id="bassVol" min="0" max="150" step="5"> <span class="volVal"></span></label>
+        <div class="piano">
+          <span>Piano: <b id="sf2Status">Built-in piano</b></span>
+          <button id="sf2LoadBtn">Load .sf2…</button>
+          <button id="sf2RemoveBtn" class="hidden">Remove</button>
+          <input type="file" id="sf2File" accept=".sf2" hidden>
+          <select id="sf2Preset" class="hidden"></select>
+          <span id="sf2Note" class="small"></span>
+        </div>
         <p id="bestLine" class="small"></p>
       </div>
     </section>
