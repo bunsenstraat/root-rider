@@ -51,6 +51,7 @@ let shownKey = null;
 let tutorial = false;   // this ride is the guided first ride
 let captionIdx = -1;
 let tutChords = 0;      // chords to play in the tutorial (progress bar)
+let picked = false;     // this ride was started from the section picker
 
 // The title screen rides along to a silent chart
 const attract = new Song({ startStage: LEVELS.findIndex(l => l.lanes.length === 5) });
@@ -68,7 +69,7 @@ function renderTitle() {
     ? `Your level: <b>${lv + 1}</b> of ${LEVELS.length} · ${LEVELS[lv].section} · ${LEVELS[lv].bpm} bpm`
       + (settings.peakLevel > lv ? ` (best ${settings.peakLevel + 1})` : '')
     : `${LEVELS.length} levels. The ride moves you up and down them as you play.`;
-  $('fromStartBtn').classList.toggle('hidden', !lv);
+  renderSectionPicker();
   $('playBtn').textContent = lv > 2 ? `Ride · level ${startLevel() + 1}` : 'Ride';
   $('bestLine').textContent = settings.best ? `Best score: ${settings.best.toLocaleString()}` : '';
 }
@@ -175,7 +176,24 @@ $('rootlessToggle').onchange = () => { settings.rootless = $('rootlessToggle').c
 $('howBtn').onclick = () => $('how').classList.toggle('hidden');
 // First time: Ride starts the guided first ride
 $('playBtn').onclick = () => (settings.tutorialDone ? startRide(startLevel()) : startTutorial());
-$('fromStartBtn').onclick = () => startRide(0);
+// ── SECTION PICKER ──
+// Try any section, coach on. A jump only ever raises your saved level (if
+// you hold a higher one there): your normal ride continues where you are.
+function renderSectionPicker() {
+  const el = $('sectionPick');
+  el.innerHTML = '';
+  const seen = new Set();
+  LEVELS.forEach((L, i) => {
+    if (seen.has(L.section)) return;
+    seen.add(L.section);
+    const b = document.createElement('button');
+    b.className = 'small-btn' + (LEVELS[settings.level].section === L.section ? ' here' : '');
+    b.innerHTML = `${L.section} <span>${i + 1}</span>`;
+    b.title = SECTIONS[L.section];
+    b.onclick = () => (settings.tutorialDone ? startRide(i, { picked: true }) : startTutorial());
+    el.appendChild(b);
+  });
+}
 $('tutBtn').onclick = () => startTutorial();
 $('skipBtn').onclick = () => { finishTutorial(); startRide(0); };
 $('tutRideBtn').onclick = () => startRide(0);
@@ -213,7 +231,8 @@ function finishTutorial() {
   if (conductor) conductor.stop();
 }
 
-async function startRide(stageIdx, { tutorial: tut = false } = {}) {
+async function startRide(stageIdx, { tutorial: tut = false, picked: pick = false } = {}) {
+  picked = pick;
   if (conductor) conductor.stop();
   tutorial = tut;
   captionIdx = -1;
@@ -246,7 +265,7 @@ async function startRide(stageIdx, { tutorial: tut = false } = {}) {
   setStageHud(stageIdx);
   if (!tutorial) {
     const L = LEVELS[stageIdx];
-    showBanner(`LEVEL ${stageIdx + 1}`, stageIdx < settings.level
+    showBanner(`LEVEL ${stageIdx + 1}`, stageIdx < settings.level && !picked
       ? `Warming up — ${L.section}, ${L.bpm} bpm. The ride climbs as you play well.`
       : `${L.section} — ${SECTIONS[L.section]} The ride moves you up and down as you play.`);
   }
@@ -266,7 +285,7 @@ async function startRide(stageIdx, { tutorial: tut = false } = {}) {
 function endRide() {
   if (conductor) conductor.stop();
   if (game) game.end();
-  if (game && !tutorial && forcedLevel === null) saveLevel(game.stage);
+  if (game && !tutorial && forcedLevel === null && !picked) saveLevel(game.stage);
   state = 'over';
 }
 
@@ -314,9 +333,17 @@ function onEvent(type, data) {
     const i = data.gate.stage, from = data.from;
     setStageHud(i);
     if (from !== i && data.gate.beat > 4) showBanner(i > from ? `LEVEL ${i + 1} ↑` : `LEVEL ${i + 1}`, describeStep(from, i));
-    if (forcedLevel === null) saveLevel(i);
+    if (forcedLevel === null && !picked) saveLevel(i);
     updateHud();
-  } else if (type === 'levelDecision') {
+  } else if (type === 'levelDecision' || type === 'steady') {
+    // After a jump, only a level the coach has confirmed counts: one you
+    // were stepped up from, or kept at after a full window
+    if (picked && forcedLevel === null && !(type === 'steady' && data.top)) {
+      const held = type === 'steady' ? game.target : data.to > data.from ? data.from : -1;
+      if (held > settings.level) saveLevel(held);
+    }
+  }
+  if (type === 'levelDecision') {
     showSign(data.to > data.from ? 'Sounding good — <b>a step up</b> is coming' : 'Let’s take it <b>a bit easier</b> for a while');
     updateHud();
   } else if (type === 'steady') {

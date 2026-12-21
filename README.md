@@ -75,7 +75,11 @@ passage slower.
 A change is heard from the next phrase: the song re-plans its unplayed
 future (anything already scheduled to play is left alone). A banner says
 what changed, in words. Your level is saved; the next ride starts two
-rungs lower to warm up. `node tools/fairness.mjs` shows how a player who
+rungs lower to warm up. **Jump to a section** on the title screen starts
+you at any section, coach on; a jump only raises your saved level once the
+coach has confirmed a higher one (stepped you up from it, or kept you there
+for a full window), so trying the Tritone Tunnel for fun doesn't move your
+normal ride. `node tools/fairness.mjs` shows how a player who
 only *reacts* fares on each rung: fine up to Night Shift; to stay in
 *Ahead of the Band* you need to know where the changes go.
 
