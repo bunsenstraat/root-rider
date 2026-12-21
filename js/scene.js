@@ -373,7 +373,13 @@ export class World {
     zone.rotation.x = -Math.PI / 2;
     zone.position.y = 0.015;
     g.add(zone);
-    g.userData = { tiles, labels, left, right, bar, archMat, zone, gate: null };
+    // Tutorial: an arrow over the lane to take
+    const arrow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture('▼', { color: '#ffd27a', size: 96 }), transparent: true, depthWrite: false }));
+    arrow.scale.set(1.6, 0.8, 1);
+    arrow.position.y = 3.0;
+    arrow.visible = false;
+    g.add(arrow);
+    g.userData = { tiles, labels, left, right, bar, archMat, zone, arrow, gate: null };
     this.scene.add(g);
     return g;
   }
@@ -382,6 +388,8 @@ export class World {
     const u = v.userData;
     u.gate = gate;
     u.flash = 0;
+    u.arrow.visible = false;
+    u.guideShown = false;
     const n = gate.lanes.length;
     const half = n * W / 2;
     v.position.z = -gate.beat * D;
@@ -583,12 +591,33 @@ export class World {
       u.flash *= Math.exp(-dt * 3);
       u.archMat.opacity = (u.gate.free ? 0.5 : 0.85) + u.flash * 0.15;
       u.bar.position.y = 3.4 + this.pulse * 0.06;
+      this.updateGuide(u, beat);
       // The listening zone glows while the chord is being called
       if (u.zone.visible) {
         const inZone = beat >= u.gate.call && beat < u.gate.beat;
         u.zone.material.opacity = inZone ? 0.07 + this.pulse * 0.08 : 0.035;
       }
     }
+  }
+
+  // Tutorial glow on the right lane: 'guided' from just before the call,
+  // 'late' only in the last beat and a half.
+  updateGuide(u, beat) {
+    const g = u.gate;
+    if (g.tut !== 'guided' && g.tut !== 'late') return;
+    const i = g.lanes.indexOf(g.deg);
+    const tile = u.tiles[i];
+    if (g.result) { u.arrow.visible = false; return; }
+    const from = g.tut === 'guided' ? g.call - 1 : g.beat - 1.5;
+    const on = beat >= from;
+    u.arrow.visible = on;
+    if (!on) return;
+    const wave = 0.5 + 0.5 * Math.sin(beat * Math.PI * 2);
+    tile.material.color.set(0xffd27a);
+    tile.material.opacity = 0.3 + 0.4 * wave;
+    u.arrow.position.x = tile.position.x;
+    u.arrow.position.y = 3.0 + wave * 0.3;
+    u.labels[i].material.opacity = 1;
   }
 
   updateParticles(dt) {

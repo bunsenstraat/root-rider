@@ -6,7 +6,8 @@ import { Conductor } from './conductor.js';
 import { Game, mastery } from './game.js';
 import { World } from './scene.js';
 import { STAGES } from './stages.js';
-import { NUMERALS, KEY_NAMES, pc } from './theory.js';
+import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc } from './theory.js';
+import { TUTORIAL_STAGE, tutorialScript } from './tutorial.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -27,6 +28,9 @@ let state = 'title'; // title | loading | playing | paused | over | calib
 let song = null, conductor = null, game = null;
 let stageDone = 0;
 let shownKey = null;
+let tutorial = false;   // this ride is the guided first ride
+let captionIdx = -1;
+let tutChords = 0;      // chords to play in the tutorial (progress bar)
 
 // The title screen rides along to a silent chart
 const attract = new Song({ startStage: 1 });
@@ -54,7 +58,12 @@ function renderStagePick() {
 renderStagePick();
 
 $('howBtn').onclick = () => $('how').classList.toggle('hidden');
-$('playBtn').onclick = () => startRide(settings.stage);
+// First time: Ride starts the guided first ride
+$('playBtn').onclick = () => (settings.tutorialDone ? startRide(settings.stage) : startTutorial());
+$('tutBtn').onclick = () => startTutorial();
+$('skipBtn').onclick = () => { finishTutorial(); startRide(0); };
+$('tutRideBtn').onclick = () => { settings.stage = 0; startRide(0); };
+$('tutAgainBtn').onclick = () => startTutorial();
 $('againBtn').onclick = () => startRide(settings.stage);
 $('menuBtn').onclick = () => toTitle();
 $('quitBtn').onclick = () => { audio.unpause(); endRide(true); toTitle(); };
@@ -66,12 +75,26 @@ function toTitle() {
   state = 'title';
   $('hud').classList.add('hidden');
   $('hint').classList.add('hidden');
+  $('caption').classList.add('hidden');
   renderStagePick();
   show('title');
 }
 
 // ── RIDE ──
-async function startRide(stageIdx) {
+const touchy = () => matchMedia('(pointer: coarse)').matches;
+
+function startTutorial() { return startRide(0, { tutorial: true }); }
+
+function finishTutorial() {
+  settings.tutorialDone = true;
+  saveSettings();
+  if (conductor) conductor.stop();
+}
+
+async function startRide(stageIdx, { tutorial: tut = false } = {}) {
+  if (conductor) conductor.stop();
+  tutorial = tut;
+  captionIdx = -1;
   state = 'loading';
   show('loading');
   await audio.init();
@@ -80,19 +103,27 @@ async function startRide(stageIdx) {
   audio.master.gain.cancelScheduledValues(audio.now);
   audio.master.gain.setValueAtTime(0.9, audio.now);
 
-  song = new Song({ startStage: stageIdx });
+  const script = tutorialScript(touchy() ? '(Swipe, or tap the lane.)' : '(← → keys.)');
+  tutChords = script.reduce((n, p) => n + PROGRESSIONS[p.prog].length, 0);
+  song = tutorial
+    ? new Song({ stages: [TUTORIAL_STAGE], script })
+    : new Song({ startStage: stageIdx });
   conductor = new Conductor(song, { getDegree: () => game.deg, calib: settings.calib });
-  game = new Game({ song, conductor, bot: BOT, onEvent });
+  game = new Game({ song, conductor, bot: BOT, practice: tutorial, onEvent });
   song.ensure(16);
   stageDone = 0;
   shownKey = null;
   hideScreens();
   $('hud').classList.remove('hidden');
+  $('hud').classList.toggle('tutorial', tutorial);
+  $('caption').classList.toggle('hidden', !tutorial);
+  $('caption').innerHTML = tutorial ? 'Listen…' : '';
   updateHud();
   setStageHud(stageIdx);
-  showBanner(`STAGE ${stageIdx + 1}`, `${STAGES[stageIdx].name} — ${STAGES[stageIdx].blurb}`);
-  if (stageIdx === 0 || !settings.rides) {
-    $('hint').textContent = matchMedia('(pointer: coarse)').matches
+  if (!tutorial) showBanner(`STAGE ${stageIdx + 1}`, `${STAGES[stageIdx].name} — ${STAGES[stageIdx].blurb}`);
+  $('hint').classList.add('hidden');
+  if (!tutorial && (stageIdx === 0 || !settings.rides)) {
+    $('hint').textContent = touchy()
       ? 'Swipe left / right, or tap a lane'
       : '← →  or  A D  to steer  ·  1–7 jumps to a degree';
     $('hint').classList.remove('hidden');
@@ -106,7 +137,7 @@ async function startRide(stageIdx) {
 function endRide(quiet) {
   if (conductor) conductor.stop();
   mastery.save();
-  if (game) {
+  if (game && !tutorial) {
     settings.unlocked = Math.max(settings.unlocked, game.stage);
     saveSettings();
   }
@@ -144,6 +175,7 @@ function onEvent(type, data) {
     }
     updateHud();
   } else if (type === 'stage') {
+    if (tutorial) return;
     const i = data.gate.stage;
     stageDone = 0;
     setStageHud(i);
@@ -159,9 +191,35 @@ function onEvent(type, data) {
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   } else if (type === 'shield') {
     updateHud();
+  } else if (type === 'tutorialDone') {
+    $('caption').innerHTML = 'That\'s it — <b>you\'re the bass.</b>';
+    setTimeout(() => {
+      if (!tutorial || state !== 'playing') return;
+      finishTutorial();
+      state = 'over';
+      $('hud').classList.add('hidden');
+      $('caption').classList.add('hidden');
+      // Only the chords you steered yourself (not the bike's demo)
+      const mine = song.gates.filter(g => ['guided', 'late', 'solo'].includes(g.tut) && g.result);
+      const got = mine.filter(g => g.result !== 'miss').length;
+      $('tutScore').textContent = `You found ${got} of ${mine.length} roots${got === mine.length ? ' — every one!' : '.'}`;
+      show('tutDone');
+    }, 2600);
   } else if (type === 'over') {
     endRide(false);
     setTimeout(showResults, 1300);
+  }
+}
+
+// Tutorial captions: each one appears a little before its chord is called
+function updateCaption(beat) {
+  for (const g of song.gates) {
+    if (g.idx <= captionIdx || !g.caption) continue;
+    if (beat < (g.free ? g.beat - 4 : g.call - 0.5)) break;
+    captionIdx = g.idx;
+    const el = $('caption');
+    el.innerHTML = g.caption;
+    el.classList.remove('fresh'); void el.offsetWidth; el.classList.add('fresh');
   }
 }
 
@@ -191,7 +249,7 @@ function showBanner(big, sub) {
 }
 
 function setStageHud(i) {
-  $('stageName').textContent = `${i + 1} · ${STAGES[i].name}`;
+  $('stageName').textContent = tutorial ? 'First ride' : `${i + 1} · ${STAGES[i].name}`;
 }
 
 function updateHud() {
@@ -200,7 +258,7 @@ function updateHud() {
   $('mult').textContent = `×${game.mult}`;
   $('comboN').textContent = game.combo > 1 ? `${game.combo} in a row` : '';
   $('shields').innerHTML = [0, 1, 2].map(i => `<span class="${i < game.shields ? '' : 'off'}">◆</span>`).join('');
-  const st = STAGES[game.stage];
+  const st = tutorial ? { gates: tutChords } : STAGES[game.stage];
   $('stageFill').style.width = st.gates ? `${Math.min(100, (stageDone / st.gates) * 100)}%` : '100%';
 }
 
@@ -343,6 +401,7 @@ function frame(now) {
     lanes = game.lanes;
     deg = game.deg;
     for (const b of conductor.takeHeardBass()) showBassNote(b);
+    if (tutorial) updateCaption(beat);
     const up = gates.find(g => g.beat >= beat - 0.25);
     if (up && up.key !== shownKey) {
       shownKey = up.key;
@@ -374,4 +433,4 @@ function updateHudLive() {
 requestAnimationFrame(frame);
 
 // For tests and debugging
-window.__rr = { get game() { return game; }, get song() { return song; }, get conductor() { return conductor; }, get state() { return state; }, audio, world, startRide };
+window.__rr = { get tutorial() { return tutorial; }, startTutorial, get game() { return game; }, get song() { return song; }, get conductor() { return conductor; }, get state() { return state; }, audio, world, startRide };

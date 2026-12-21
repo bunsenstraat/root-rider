@@ -12,6 +12,12 @@ groove.
 
 ## How it plays
 
+New players get a **guided first ride** (about 90 seconds; also on the title
+screen as *First ride*): the bike plays the bass by itself, then plays a wrong
+note on purpose so you hear the clash, then hands over — first with the right
+lane glowing, then glowing only at the last moment, then on your own. No
+shields, nothing saved to your mastery.
+
 - **Lanes are degrees.** `I` is home. Each new key opens with a free **HOME**
   chord: the tonic, with the bass on it, so you can hear where I is.
 - **Listen in the shimmer.** The glowing stretch of road before a gate is
@@ -105,6 +111,8 @@ npm test
 - `js/scene.js` — Three.js. The world is laid out in beats (z = −beat × 7),
   so bar lines are bars and faster tempos really do rush at you. Road and
   ground are one shader-drawn plane.
+- `js/tutorial.js` — the first ride's script (phrases, captions, per-chord
+  modes: auto / wrong / guided / late / solo).
 - `js/theory.js`, `js/stages.js` — progressions, rootless A/B voicings with a
   voice-leading planner (ported from NoteChaser), stage definitions.
 - `vendor/three.module.min.js` — Three.js r187, bundled and minified (MIT,

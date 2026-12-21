@@ -16,8 +16,12 @@ import { PROGRESSIONS, NUMERALS, planVoicings, pc, chordSymbol, KEY_NAMES } from
 import { STAGES } from './stages.js';
 
 export class Song {
-  constructor({ startStage = 0, rng = Math.random, stages = STAGES } = {}) {
+  // script: optional fixed phrases to play first (the tutorial); each is
+  // { prog, home, key, mode | modes[], captions[], end }
+  constructor({ startStage = 0, rng = Math.random, stages = STAGES, script = null } = {}) {
     this.rng = rng;
+    this.script = script;
+    this.scriptIdx = 0;
     this.stages = stages;
     this.stageIdx = startStage;
     this.stageGates = 0;
@@ -74,11 +78,16 @@ export class Song {
 
   appendPhrase() {
     const st = this.stages[this.stageIdx];
+    const spec = this.script && this.scriptIdx < this.script.length ? this.script[this.scriptIdx++] : null;
     // Later stages play each progression twice, like a tune's chorus: the
     // first time you hear it, the second time you can know where it goes.
-    const repeat = this.repeatLeft > 0;
+    const repeat = !spec && this.repeatLeft > 0;
     let keyChange = false;
-    if (repeat) {
+    if (spec) {
+      keyChange = !!spec.home;
+      if (spec.key != null) this.key = spec.key;
+      this.forceKeyChange = false;
+    } else if (repeat) {
       this.repeatLeft--;
     } else {
       keyChange = this.forceKeyChange || this.phrasesInKey >= st.keyEvery;
@@ -93,7 +102,10 @@ export class Song {
     this.firstPhrase = false;
 
     let progName = this.lastProg;
-    if (!repeat) {
+    if (spec) {
+      progName = spec.prog;
+      this.lastProg = progName;
+    } else if (!repeat) {
       const pool = st.progs.length > 1 ? st.progs.filter(p => p !== this.lastProg) : st.progs;
       progName = this.pick(pool);
       this.lastProg = progName;
@@ -151,6 +163,9 @@ export class Song {
         notes,
         phrase,
         phraseEnd: i === chords.length - 1,
+        tut: spec ? (spec.modes ? spec.modes[i] : spec.mode) : null,
+        caption: spec && spec.captions ? spec.captions[i] || null : null,
+        tutEnd: !!(spec && spec.end && i === chords.length - 1),
         prevDeg: i > 0 ? chords[i - 1].deg : (this.gates.length ? this.gates[this.gates.length - 1].deg : null),
         result: null,
       };

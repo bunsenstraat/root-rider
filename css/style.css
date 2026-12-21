@@ -37,7 +37,7 @@ button.primary {
 #shields .off { opacity: 0.2; }
 
 #judge {
-  position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
+  position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
   font-weight: 900; font-size: 1.8rem; letter-spacing: 0.08em; opacity: 0; text-shadow: 0 0 16px currentColor;
 }
 #judge small { display: block; font-size: 1rem; font-weight: 700; letter-spacing: 0.03em; color: #eee8ff; text-shadow: 0 0 10px #000; margin-top: 2px; }
@@ -119,6 +119,20 @@ h2 { font-size: 1.8rem; font-weight: 900; letter-spacing: 0.05em; }
 #bassNote.root b { color: #6bffb0; }
 #bassNote.wrong b { color: #ff3b5c; }
 #bassNote.home b { color: #ffd27a; }
+
+#skipBtn { display: none; }
+#hud.tutorial #skipBtn { display: inline-block; }
+#hud.tutorial #pauseBtn, #hud.tutorial #shields { display: none; }
+
+#caption {
+  position: absolute; left: 50%; top: calc(96px + env(safe-area-inset-top)); transform: translateX(-50%);
+  width: min(92vw, 520px); text-align: center; pointer-events: none;
+  background: rgba(14,6,34,0.82); border: 1px solid rgba(255,210,122,0.45); border-radius: 14px;
+  padding: 10px 14px; font-size: 1rem; line-height: 1.4; box-shadow: 0 0 24px rgba(138,91,255,0.35);
+}
+#caption b { color: #ffd27a; }
+#caption.fresh { animation: cap 0.5s ease-out; }
+@keyframes cap { 0% { opacity: 0; transform: translate(-50%, -8px); } 100% { opacity: 1; transform: translate(-50%, 0); } }
 
 @media (max-width: 430px) {
   #score { font-size: 1.4rem; }

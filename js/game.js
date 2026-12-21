@@ -27,8 +27,11 @@ export const mastery = {
 };
 
 export class Game {
-  constructor({ song, conductor, bot = null, onEvent = () => {} }) {
+  // practice: no shields lost, no mastery recorded (the tutorial)
+  constructor({ song, conductor, bot = null, practice = false, onEvent = () => {} }) {
     this.song = song;
+    this.practice = practice;
+    this.locked = false; // the tutorial is driving
     this.conductor = conductor;
     this.bot = bot; // null | 'perfect' | 'sloppy' | 'wrong' | 'react'
     this.onEvent = onEvent;
@@ -48,8 +51,8 @@ export class Game {
 
   get mult() { return Math.min(4, 1 + Math.floor(this.combo / 4)); }
 
-  setDegree(deg) {
-    if (deg === this.deg || this.over) return;
+  setDegree(deg, byUser = true) {
+    if (deg === this.deg || this.over || (byUser && this.locked)) return;
     this.deg = deg;
     this.history.push({ beat: this.conductor.heardBeat(), deg });
     if (this.history.length > 64) this.history.splice(1, this.history.length - 64);
@@ -88,7 +91,16 @@ export class Game {
     const upcoming = song.gates.find(g => g.beat >= pb - 0.5);
     if (upcoming && upcoming.lanes !== this.lanes) {
       this.lanes = upcoming.lanes;
-      if (!this.lanes.includes(this.deg)) this.setDegree(0);
+      if (!this.lanes.includes(this.deg)) this.setDegree(0, false);
+    }
+
+    // Tutorial: on 'auto' chords the bike steers itself (a beat after the
+    // call, as if it heard it); on 'wrong' it stays where it is.
+    const next = song.gates.slice(this.judgeIdx).find(x => x.beat >= pb - 0.05);
+    this.locked = !!(next && (next.tut === 'auto' || next.tut === 'wrong'));
+    if (next && next.tut === 'auto' && !next.tutDone && pb >= (next.free ? next.beat - 2 : next.call + 1.2)) {
+      next.tutDone = true;
+      this.setDegree(next.deg, false);
     }
 
     if (this.bot) this.botSteer(pb);
@@ -128,6 +140,7 @@ export class Game {
       this.record(g, result, atGate);
       this.judgeIdx++;
       if (g.phraseEnd) this.onEvent('phrase', { gate: g });
+      if (g.tutEnd) this.onEvent('tutorialDone', {});
       if (this.over) return;
     }
   }
@@ -151,8 +164,10 @@ export class Game {
     let points = 0;
     if (result === 'miss') {
       this.combo = 0;
-      this.shields--;
-      mastery.miss(g.deg);
+      if (!this.practice) {
+        this.shields--;
+        mastery.miss(g.deg);
+      }
       const k = g.deg + '>' + got;
       s.confusions[k] = (s.confusions[k] || 0) + 1;
     } else {
@@ -160,7 +175,7 @@ export class Game {
       this.score += points;
       this.combo++;
       this.bestCombo = Math.max(this.bestCombo, this.combo);
-      mastery.hit(g.deg, result === 'late' ? 0.5 : 1);
+      if (!this.practice) mastery.hit(g.deg, result === 'late' ? 0.5 : 1);
       if (this.combo % 12 === 0 && this.shields < MAX_SHIELDS) {
         this.shields++;
         this.onEvent('shield', {});
@@ -176,12 +191,13 @@ export class Game {
 
   // Test driver: steers to the right lane shortly before each gate
   botSteer(pb) {
+    if (this.locked) return;
     const g = this.song.gates.slice(this.judgeIdx).find(x => !x.free && x.beat > pb - 0.6);
     if (!g) return;
     // 'react': a good ear with no foresight: moves 350 ms after the call
     if (this.bot === 'react') {
       const reactBeats = 0.35 / this.song.spbAt(g.call);
-      if (pb >= g.call + reactBeats && !g.botDone) { g.botDone = true; this.setDegree(g.deg); }
+      if (pb >= g.call + reactBeats && !g.botDone) { g.botDone = true; this.setDegree(g.deg, false); }
       return;
     }
     if (g.beat <= pb) return;
@@ -189,9 +205,9 @@ export class Game {
       g.botDone = true;
       if (this.bot === 'wrong' || (this.bot === 'sloppy' && Math.random() < 0.3)) {
         const wrong = this.lanes.filter(d => d !== g.deg);
-        this.setDegree(wrong[Math.floor(Math.random() * wrong.length)]);
+        this.setDegree(wrong[Math.floor(Math.random() * wrong.length)], false);
       } else {
-        this.setDegree(g.deg);
+        this.setDegree(g.deg, false);
       }
     }
   }

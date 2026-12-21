@@ -81,3 +81,15 @@ test('a progression heard for the first time is called at least two beats early'
     for (const g of p.gates.filter(x => !x.free && x !== first)) assert.equal(g.beat - g.call, 0.5);
   }
 });
+
+test('the tutorial script plays as written, in C, then ends', async () => {
+  const { TUTORIAL_STAGE, tutorialScript } = await import('../js/tutorial.js');
+  const s = new Song({ stages: [TUTORIAL_STAGE], script: tutorialScript('') });
+  s.ensure(200);
+  const g = s.gates;
+  assert.deepEqual(g.slice(0, 4).map(x => [x.deg, x.tut]), [[0, 'auto'], [5, 'auto'], [7, 'wrong'], [0, 'auto']]);
+  assert.ok(g.slice(0, 14).every(x => x.key === 0), 'all in C');
+  assert.equal(g.filter(x => x.tutEnd).length, 1);
+  assert.equal(g.findIndex(x => x.tutEnd), 14, 'ends after 1 home + 14 chords');
+  assert.ok(g[0].caption && g[4].tut === 'guided' && g[4].caption);
+});

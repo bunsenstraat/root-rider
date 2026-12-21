@@ -28,6 +28,7 @@
       <div class="hud-right">
         <div id="shields"></div>
         <button id="pauseBtn" aria-label="Pause">❚❚</button>
+        <button id="skipBtn">Skip</button>
       </div>
     </div>
 
@@ -36,6 +37,7 @@
     <div id="sign"></div>
     <div id="hint" class="hidden"></div>
     <div id="bassNote"></div>
+    <div id="caption" class="hidden"></div>
 
     <!-- Title -->
     <section id="title" class="screen">
@@ -45,6 +47,7 @@
         <button id="playBtn" class="primary">Ride</button>
         <div id="stagePick"></div>
         <div class="row">
+          <button id="tutBtn">First ride</button>
           <button id="howBtn">How to play</button>
           <button id="calBtn">Calibrate</button>
         </div>
@@ -82,6 +85,20 @@
         <div class="row">
           <button id="againBtn" class="primary">Ride again</button>
           <button id="menuBtn">Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tutorial done -->
+    <section id="tutDone" class="screen hidden">
+      <div class="panel">
+        <h2>You're the bass 🎸</h2>
+        <p id="tutScore" class="tag"></p>
+        <p class="tag">Listen to the piano's chord, steer to its root, and your note locks in with the band. Green ring: root. Red ring: clash.</p>
+        <p class="small">From here the glow is gone, the labels fade as you learn each lane, and the band gets faster and harder.</p>
+        <div class="row">
+          <button id="tutRideBtn" class="primary">Ride stage 1</button>
+          <button id="tutAgainBtn">Again</button>
         </div>
       </div>
     </section>
