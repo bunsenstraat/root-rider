@@ -16,7 +16,7 @@ New players get a **guided first ride** (about 90 seconds; also on the title
 screen as *First ride*): the bike plays the bass by itself, then plays a wrong
 note on purpose so you hear the clash, then hands over — first with the right
 lane glowing, then glowing only at the last moment, then on your own. No
-shields, nothing saved to your mastery.
+stakes, nothing saved to your mastery.
 
 - **Lanes are degrees.** `I` is home. Each new key opens with a free **HOME**
   chord: the tonic, with the bass on it, so you can hear where I is.
@@ -39,19 +39,40 @@ shields, nothing saved to your mastery.
   (having been on the previous root) and you score **AHEAD!** (150 vs 100).
   A progression you haven't heard yet is always called at least two beats
   early: you can't be expected to predict a coin flip.
-- Combo multiplier up to ×4; three shields; every 12 in a row (and every
-  new stage) gives one back. LATE (fixed within the grace window) keeps
+- Combo multiplier up to ×4. LATE (fixed within the grace window) keeps
   your combo at half points.
 
-### Stages
+### It grows with you
 
-| # | Stage | Lanes | What changes |
-|---|-------|-------|--------------|
-| 1 | Home Lights | I IV V | Call-and-answer: a whole bar to listen. 88 bpm |
-| 2 | Two-Five Junction | I ii IV V vi | ii-V-I, turnarounds and friends, voice-led in A/B/C positions |
-| 3 | Night Shift | + iii | One chord per bar, called two beats early; progressions repeat |
-| 4 | Pushed | same | Called one beat early (new progressions still get two) |
-| 5 | Ahead of the Band | same | A swung-eighth anticipation, like a real comper, with a wider late window. A quick ear survives on LATE; knowing the changes scores AHEAD. Endless, speeding up |
+No game over, no shields. It's practice, not a reflex test: ride as long
+as you like and end the ride from the pause menu to see your results.
+
+Difficulty is a ladder of **36 small rungs** (`js/stages.js`), each changing
+one thing. Within a section the tempo climbs first, ~6 bpm at a time;
+only then does the warning get shorter or the harmony move faster, and
+when it does the tempo drops back down, the way you'd practise a hard
+passage slower.
+
+| Section | Lanes | Rungs |
+|---------|-------|-------|
+| Home Lights | I IV V | two bars per chord with a whole bar's warning (76→100 bpm), then a chord per bar (80→98) |
+| Two-Five Junction | I ii IV V vi | ii-V-I, turnarounds… whole bar's warning (80→104), two beats' warning (88→100), a chord per bar (84→102) |
+| Night Shift | + iii | progressions play twice; a chord per bar (90→102), then one beat's warning (92→110) |
+| Ahead of the Band | same | the piano anticipates by a swung eighth, like a real comper (96→144) |
+
+**The coach** (`js/game.js`) watches your last chords at the current rung
+(the dots in the top right; a root counts 1, LATE ½, a miss 0):
+- every 8 chords: **≥ 90 %** → a rung up · **65–90 %** → stay and
+  consolidate · **< 65 %** → a rung down
+- 6 clean roots in a row (4 on the two-bars-per-chord rungs) → up straight away
+- 3 misses in the last 5 → down straight away
+
+A change is heard from the next phrase: the song re-plans its unplayed
+future (anything already scheduled to play is left alone). A banner says
+what changed, in words. Your level is saved; the next ride starts two
+rungs lower to warm up. `node tools/fairness.mjs` shows how a player who
+only *reacts* fares on each rung: fine up to Night Shift; to stay in
+*Ahead of the Band* you need to know where the changes go.
 
 ### The piano
 
@@ -97,7 +118,7 @@ python3 -m http.server 8080
 Then visit http://localhost:8080. (Opening `index.html` from disk won't work:
 ES modules need http.)
 
-Test hooks: `?stage=3` starts on a stage; `?bot=perfect|react|sloppy|wrong`
+Test hooks: `?level=12` starts on a rung (coach off; add `&adaptive` to keep it on); `?bot=perfect|react|sloppy|wrong`
 lets a bot steer (for checking timing and the results screen).
 
 Difficulty check — how a player who only *reacts* (no foresight) fares on

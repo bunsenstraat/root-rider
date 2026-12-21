@@ -1,20 +1,25 @@
-// Root Rider — the stages. Each one changes how you have to listen, not
-// just how fast things go:
+// Root Rider — the difficulty ladder.
 //
+// Not a few big stages but many small rungs, each changing ONE thing. Within
+// a section the tempo climbs first; only then does the warning get shorter
+// or the harmony move faster — and when the structure gets harder the tempo
+// drops back down, the way you'd practise a hard passage slower. The game
+// moves you up or down a rung from how you're actually doing (game.js), so
+// the ride grows with you.
+//
+// Each rung:
+//   section      name of the part of the journey it belongs to
 //   lanes        which degrees exist on the road
 //   progs        which progressions the band plays
-//   barsPerChord 2 = call-and-answer (the band plays a bar, then you play
-//                with it); 1 = one chord per bar
-//   lead         beats between the piano first sounding a chord and the
+//   barsPerChord 2 = each chord lasts two bars; 1 = one chord per bar
+//   lead         beats between the piano first playing a chord and the
 //                downbeat where your bass must be on its root. 4 is a whole
-//                bar to think; 1/3 — a swung eighth — is a real pianist's
-//                anticipation, and
-//                from there you're steering by knowing the progression.
+//                bar to listen; 1/3 — a swung eighth — is a real pianist's
+//                anticipation, and from there you're steering by knowing
+//                the progression.
+//   bpm          tempo
 //   rootInComp   the piano's left hand plays the root (A/B/C positions are
-//                root + three upper voices); false would leave only the
-//                upper structure — kept for a possible hard mode
-//   gates        chords to ride before the next stage (null = endless)
-//   ramp         bpm added per phrase within the stage
+//                root + three upper voices)
 //   grace        seconds after the downbeat a late fix still counts (0.2)
 //   repeats      times each progression is played (a chorus to learn, then
 //                one to ride ahead of). The first chord of a new
@@ -24,30 +29,56 @@ const S1 = ['I-IV-I-V', 'I-V-I-IV', 'I-IV-V-I', 'IV-V-I', 'IV-I-V-I'];
 const S2 = ['ii-V-I', 'ii-V', 'Turnaround (I-vi-ii-V)', 'vi-ii-V-I', 'Plagal (I-IV-I)', 'I-vi-IV-V', 'ii-V-I-vi'];
 const S3 = [...S2, 'iii-vi-ii-V', 'I-iii-IV-V'];
 
-export const STAGES = [
-  {
-    name: 'Home Lights', blurb: 'Three lanes: home (I), away (IV), tension (V). The piano plays each chord a whole bar before you need to be there.',
-    lanes: [0, 5, 7], progs: S1, barsPerChord: 2, lead: 4, rootInComp: true,
-    bpm: 88, ramp: 1, gates: 8, keyEvery: 2,
-  },
-  {
-    name: 'Two-Five Junction', blurb: 'Five lanes: ii-V-I, turnarounds and friends. Listen to how the piano’s A/B/C positions move from chord to chord.',
-    lanes: [0, 2, 5, 7, 9], progs: S2, barsPerChord: 2, lead: 4, rootInComp: true,
-    bpm: 88, ramp: 1, gates: 12, keyEvery: 2,
-  },
-  {
-    name: 'Night Shift', blurb: 'One chord per bar, called two beats early. iii joins the road. Each progression now plays twice — the second time, be in the lane before the piano plays it.',
-    lanes: [0, 2, 4, 5, 7, 9], progs: S3, barsPerChord: 1, lead: 2, rootInComp: true,
-    bpm: 96, ramp: 1, gates: 16, keyEvery: 2, repeats: 2,
-  },
-  {
-    name: 'Pushed', blurb: 'Called one beat early. A new progression still gets two beats; on the repeat, ride ahead of it.',
-    lanes: [0, 2, 4, 5, 7, 9], progs: S3, barsPerChord: 1, lead: 1, rootInComp: true,
-    bpm: 100, ramp: 1, gates: 18, keyEvery: 2, repeats: 2,
-  },
-  {
-    name: 'Ahead of the Band', blurb: 'Anticipation, like a real comper: the chord comes a swung eighth early. React and you’ll be late; know the changes and you’ll be ahead. Endless, and it speeds up.',
-    lanes: [0, 2, 4, 5, 7, 9], progs: S3, barsPerChord: 1, lead: 1 / 3, rootInComp: true,
-    bpm: 104, ramp: 2, maxBpm: 160, gates: null, keyEvery: 2, repeats: 2, grace: 0.32,
-  },
-];
+export const SECTIONS = {
+  'Home Lights': 'Three lanes: home (I), away (IV), tension (V).',
+  'Two-Five Junction': 'ii and vi join the road: ii-V-I, turnarounds and friends.',
+  'Night Shift': 'iii joins too, and progressions now play twice — the second time, ride ahead of them.',
+  'Ahead of the Band': 'The piano anticipates by a swung eighth, like a real comper. Know the changes.',
+};
+
+const rungs = [];
+const add = (section, lanes, progs, shape, bpms, extra = {}) => {
+  for (const bpm of bpms) {
+    rungs.push({
+      section, lanes, progs, bpm, ...shape,
+      rootInComp: true, ramp: 0, gates: null, keyEvery: 2, ...extra,
+    });
+  }
+};
+const CALL_BAR = { barsPerChord: 2, lead: 4 };   // a whole bar to listen
+const TWO_BAR_HALF = { barsPerChord: 2, lead: 2 }; // chords still last 2 bars, 2 beats' warning
+const ONE_BAR = { barsPerChord: 1, lead: 2 };     // a chord per bar, 2 beats' warning
+const PUSHED = { barsPerChord: 1, lead: 1 };      // one beat's warning
+const ANTICIPATED = { barsPerChord: 1, lead: 1 / 3 };
+
+add('Home Lights', [0, 5, 7], S1, CALL_BAR, [76, 82, 88, 94, 100]);
+add('Home Lights', [0, 5, 7], S1, ONE_BAR, [80, 86, 92, 98]);
+add('Two-Five Junction', [0, 2, 5, 7, 9], S2, CALL_BAR, [80, 86, 92, 98, 104]);
+add('Two-Five Junction', [0, 2, 5, 7, 9], S2, TWO_BAR_HALF, [88, 94, 100]);
+add('Two-Five Junction', [0, 2, 5, 7, 9], S2, ONE_BAR, [84, 90, 96, 102]);
+add('Night Shift', [0, 2, 4, 5, 7, 9], S3, ONE_BAR, [90, 96, 102], { repeats: 2 });
+add('Night Shift', [0, 2, 4, 5, 7, 9], S3, PUSHED, [92, 98, 104, 110], { repeats: 2 });
+add('Ahead of the Band', [0, 2, 4, 5, 7, 9], S3, ANTICIPATED, [96, 102, 108, 114, 120, 128, 136, 144], { repeats: 2, grace: 0.32 });
+
+export const LEVELS = rungs;
+export const STAGES = LEVELS; // older name, used by the song generator
+
+const leadWords = lead => (lead >= 4 ? 'a whole bar early' : lead >= 2 ? 'two beats early' : lead >= 1 ? 'one beat early' : 'a swung eighth early');
+
+// What changed between two rungs, in words, for the banner
+export function describeStep(from, to) {
+  const a = LEVELS[from], b = LEVELS[to];
+  const up = to > from;
+  if (!a) return `${b.section} · ${b.bpm} bpm`;
+  if (a.section !== b.section) {
+    return up ? `${b.section}: ${SECTIONS[b.section]} Tempo back to ${b.bpm}.` : `Back to ${b.section} for a bit · ${b.bpm} bpm`;
+  }
+  if (a.barsPerChord !== b.barsPerChord) {
+    return up ? `One chord per bar now — tempo eased back to ${b.bpm}.` : `Two bars per chord again · ${b.bpm} bpm`;
+  }
+  if (a.lead !== b.lead) {
+    return up ? `The piano now plays each chord ${leadWords(b.lead)} — tempo eased back to ${b.bpm}.`
+      : `More time to listen: chords come ${leadWords(b.lead)} · ${b.bpm} bpm`;
+  }
+  return up ? `A little faster: ${b.bpm} bpm` : `Easing off a little: ${b.bpm} bpm`;
+}

@@ -15,6 +15,11 @@
 import { PROGRESSIONS, NUMERALS, planPositions, planRootless, pc, chordSymbol, KEY_NAMES } from './theory.js';
 import { STAGES } from './stages.js';
 
+// Generator state that a rewind restores (the level itself is not: that's
+// what the caller is changing)
+const SNAP_FIELDS = ['stageGates', 'stagePhrases', 'key', 'phrasesInKey', 'nextGate', 'prevVoicing', 'lastProg',
+  'open', 'forceKeyChange', 'firstPhrase', 'repeatLeft', 'scriptIdx'];
+
 export class Song {
   // script: optional fixed phrases to play first (the tutorial); each is
   // { prog, home, key, mode | modes[], captions[], end }
@@ -72,6 +77,46 @@ export class Song {
     this.tempo.push({ beat, time: this.timeOf(beat), spb });
   }
 
+  // Move to another rung of the ladder. It takes effect from the next phrase
+  // that's generated; new lanes start a new key with a HOME chord.
+  setLevel(i) {
+    i = Math.max(0, Math.min(this.stages.length - 1, i));
+    if (i === this.stageIdx) return;
+    const lanesNow = this.open ? this.open.lanes : this.stages[this.stageIdx].lanes;
+    const lanesChange = this.stages[i].lanes.join() !== lanesNow.join();
+    this.stageIdx = i;
+    this.stageGates = 0;
+    this.stagePhrases = 0;
+    if (lanesChange) { this.forceKeyChange = true; this.repeatLeft = 0; }
+  }
+
+  // Throw away the phrases that haven't started yet, so a level change is
+  // heard from the next phrase instead of after everything already planned.
+  // Only phrases none of whose audio has been scheduled can go: the caller
+  // says where scheduling has got to (next unscheduled beat and event
+  // indices). Returns how many phrases were dropped.
+  rewind(minBeat, compIdx = 0, bassIdx = 0) {
+    let k = -1;
+    for (let i = this.phrases.length - 1; i >= 0; i--) {
+      const p = this.phrases[i], sn = p.snap, first = p.gates[0];
+      const ok = sn.compLen >= compIdx && sn.bassLen >= bassIdx
+        && Math.floor(first.call / 4) * 4 >= minBeat && !first.result
+        && !(this.script && sn.scriptIdx < this.script.length);
+      if (!ok) break;
+      k = i;
+    }
+    if (k < 0) return 0;
+    const sn = this.phrases[k].snap;
+    const dropped = this.phrases.length - k;
+    for (const f of SNAP_FIELDS) this[f] = sn[f];
+    this.gates.length = sn.gatesLen;
+    this.comp.length = sn.compLen;
+    this.bass.length = sn.bassLen;
+    this.phrases.length = sn.phrasesLen;
+    this.tempo.length = sn.tempoLen;
+    return dropped;
+  }
+
   // Make sure everything up to `beat` exists
   ensure(beat) {
     while (!this.open || this.open.call < beat) this.appendPhrase();
@@ -80,6 +125,9 @@ export class Song {
   pick(arr) { return arr[Math.floor(this.rng() * arr.length)]; }
 
   appendPhrase() {
+    // Where things stood before this phrase, so rewind() can undo it
+    const snap = { gatesLen: this.gates.length, compLen: this.comp.length, bassLen: this.bass.length, phrasesLen: this.phrases.length, tempoLen: this.tempo.length };
+    for (const f of SNAP_FIELDS) snap[f] = this[f];
     const st = this.stages[this.stageIdx];
     const spec = this.script && this.scriptIdx < this.script.length ? this.script[this.scriptIdx++] : null;
     // Later stages play each progression twice, like a tune's chorus: the
@@ -127,6 +175,10 @@ export class Song {
       return first && !repeat ? Math.max(st.lead, Math.min(2, st.barsPerChord * 4 - 2)) : st.lead;
     });
 
+    // The previous chord keeps at least two beats before this phrase is
+    // called (stepping down to a longer call would otherwise swallow it)
+    while (this.open && this.nextGate - leads[0] < this.open.beat + 2) this.nextGate += 4;
+
     // Tempo for this phrase, from the bar its first chord is called in
     const bpm = Math.min(st.maxBpm || 999, st.bpm + st.ramp * this.stagePhrases);
     const firstCall = this.nextGate - leads[0];
@@ -140,7 +192,7 @@ export class Song {
 
     const L = st.barsPerChord * 4;
     const phrase = {
-      name: progName, key: this.key, keyName: KEY_NAMES[this.key], gates: [],
+      name: progName, key: this.key, keyName: KEY_NAMES[this.key], gates: [], snap,
       repeat, willRepeat: this.repeatLeft > 0,
     };
     let g = this.nextGate;

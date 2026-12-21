@@ -47,6 +47,14 @@ export class Conductor {
     }
   }
 
+  // Change level: drop the not-yet-scheduled future and plan it again at the
+  // new level, so the change is heard from the next phrase
+  changeLevel(i) {
+    this.song.rewind(this.drumBeat + 1, this.compIdx, this.bassIdx);
+    this.song.setLevel(i);
+    this.tick();
+  }
+
   // Song time (seconds) of what the player is hearing now
   heardSongTime() {
     return audio.heardTime() - this.t0 - this.calib;
@@ -67,7 +75,7 @@ export class Conductor {
     const song = this.song;
     const now = audio.now;
     const horizon = now + LOOKAHEAD;
-    song.ensure(song.beatAt(horizon - this.t0) + 40);
+    song.ensure(song.beatAt(horizon - this.t0) + 32);
 
     // Drums
     while (this.at(this.drumBeat) < horizon) {

@@ -5,36 +5,46 @@ import { Song } from './song.js';
 import { Conductor } from './conductor.js';
 import { Game, mastery } from './game.js';
 import { World } from './scene.js';
-import { STAGES } from './stages.js';
+import { LEVELS, SECTIONS, describeStep } from './stages.js';
 import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions } from './theory.js';
 import { TUTORIAL_STAGE, tutorialScript } from './tutorial.js';
 import { sf2Active, sf2Voice, sf2Install, sf2Uninstall, sf2Store, sf2Load, sf2Forget, sf2SelectPreset, sf2Info, SF2_PRESET_STORAGE_KEY } from './soundfont.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const BOT = params.get('bot'); // 'perfect' | 'sloppy' — test driver
+const BOT = params.get('bot'); // 'perfect' | 'react' | 'sloppy' | 'wrong' — test driver
 
 // ── SETTINGS ──
 const SETTINGS_KEY = 'rootrider_settings';
 const settings = Object.assign(
-  { calib: 0, unlocked: 0, best: 0, stage: 0 },
+  { calib: 0, best: 0, level: 0, peakLevel: 0 },
   (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } })(),
 );
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {} };
-if (params.has('stage')) settings.stage = Math.max(0, Math.min(STAGES.length - 1, (parseInt(params.get('stage')) || 1) - 1));
+const clampLevel = i => Math.max(0, Math.min(LEVELS.length - 1, i));
+// From the old five-stage version: start roughly where that stage was
+if (settings.unlocked !== undefined) {
+  if (!settings.level) settings.level = settings.peakLevel = [0, 9, 21, 25, 28][settings.unlocked] || 0;
+  delete settings.unlocked;
+  delete settings.stage;
+  saveSettings();
+}
+// Test hook: ?level=12 (or the old ?stage=) starts on that rung, no warm-up
+const forcedLevel = params.has('level') || params.has('stage') ? clampLevel((parseInt(params.get('level') || params.get('stage')) || 1) - 1) : null;
+// Where a ride starts: a couple of rungs below where you left off, to warm up
+const startLevel = () => (forcedLevel !== null ? forcedLevel : clampLevel(settings.level - 2));
 
 // ── STATE ──
 const world = new World($('view'));
 let state = 'title'; // title | loading | playing | paused | over | calib
 let song = null, conductor = null, game = null;
-let stageDone = 0;
 let shownKey = null;
 let tutorial = false;   // this ride is the guided first ride
 let captionIdx = -1;
 let tutChords = 0;      // chords to play in the tutorial (progress bar)
 
 // The title screen rides along to a silent chart
-const attract = new Song({ startStage: 1 });
+const attract = new Song({ startStage: LEVELS.findIndex(l => l.lanes.length === 5) });
 let attractBeat = 0, attractDeg = 0;
 
 const show = id => {
@@ -43,20 +53,17 @@ const show = id => {
 const hideScreens = () => document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
 
 // ── TITLE ──
-function renderStagePick() {
-  const el = $('stagePick');
-  el.innerHTML = '';
-  STAGES.forEach((st, i) => {
-    const b = document.createElement('button');
-    b.textContent = `${i + 1}. ${st.name}`;
-    b.disabled = i > settings.unlocked && !params.has('stage');
-    b.classList.toggle('sel', i === settings.stage);
-    b.onclick = () => { settings.stage = i; saveSettings(); renderStagePick(); };
-    el.appendChild(b);
-  });
-  $('bestLine').textContent = settings.best ? `Best: ${settings.best.toLocaleString()}` : '';
+function renderTitle() {
+  const lv = settings.level;
+  $('levelLine').innerHTML = lv || settings.peakLevel
+    ? `Your level: <b>${lv + 1}</b> of ${LEVELS.length} · ${LEVELS[lv].section} · ${LEVELS[lv].bpm} bpm`
+      + (settings.peakLevel > lv ? ` (best ${settings.peakLevel + 1})` : '')
+    : `${LEVELS.length} levels. The ride moves you up and down them as you play.`;
+  $('fromStartBtn').classList.toggle('hidden', !lv);
+  $('playBtn').textContent = lv > 2 ? `Ride · level ${startLevel() + 1}` : 'Ride';
+  $('bestLine').textContent = settings.best ? `Best score: ${settings.best.toLocaleString()}` : '';
 }
-renderStagePick();
+renderTitle();
 
 // Bass volume: AirPods and phone speakers hear the low end very differently
 function setupBassSliders() {
@@ -158,14 +165,20 @@ $('rootlessToggle').onchange = () => { settings.rootless = $('rootlessToggle').c
 
 $('howBtn').onclick = () => $('how').classList.toggle('hidden');
 // First time: Ride starts the guided first ride
-$('playBtn').onclick = () => (settings.tutorialDone ? startRide(settings.stage) : startTutorial());
+$('playBtn').onclick = () => (settings.tutorialDone ? startRide(startLevel()) : startTutorial());
+$('fromStartBtn').onclick = () => startRide(0);
 $('tutBtn').onclick = () => startTutorial();
 $('skipBtn').onclick = () => { finishTutorial(); startRide(0); };
-$('tutRideBtn').onclick = () => { settings.stage = 0; startRide(0); };
+$('tutRideBtn').onclick = () => startRide(0);
 $('tutAgainBtn').onclick = () => startTutorial();
-$('againBtn').onclick = () => startRide(settings.stage);
+$('againBtn').onclick = () => startRide(startLevel());
 $('menuBtn').onclick = () => toTitle();
-$('quitBtn').onclick = () => { audio.unpause(); endRide(true); toTitle(); };
+$('endBtn').onclick = () => {
+  audio.unpause();
+  if (tutorial) { endRide(); toTitle(); return; }
+  endRide();
+  showResults();
+};
 $('resumeBtn').onclick = () => resume();
 $('pauseBtn').onclick = () => pause();
 $('calBtn').onclick = () => openCalib();
@@ -175,7 +188,7 @@ function toTitle() {
   $('hud').classList.add('hidden');
   $('hint').classList.add('hidden');
   $('caption').classList.add('hidden');
-  renderStagePick();
+  renderTitle();
   show('title');
 }
 
@@ -208,9 +221,8 @@ async function startRide(stageIdx, { tutorial: tut = false } = {}) {
     ? new Song({ stages: [TUTORIAL_STAGE], script })
     : new Song({ startStage: stageIdx, rootless: !!settings.rootless });
   conductor = new Conductor(song, { getDegree: () => game.deg, calib: settings.calib });
-  game = new Game({ song, conductor, bot: BOT, practice: tutorial, scoreMult: !tutorial && settings.rootless ? 1.5 : 1, onEvent });
+  game = new Game({ song, conductor, bot: BOT, practice: tutorial, adaptive: !tutorial && forcedLevel === null || params.has('adaptive'), scoreMult: !tutorial && settings.rootless ? 1.5 : 1, onEvent });
   song.ensure(16);
-  stageDone = 0;
   shownKey = null;
   hideScreens();
   $('hud').classList.remove('hidden');
@@ -219,7 +231,12 @@ async function startRide(stageIdx, { tutorial: tut = false } = {}) {
   $('caption').innerHTML = tutorial ? 'Listen…' : '';
   updateHud();
   setStageHud(stageIdx);
-  if (!tutorial) showBanner(`STAGE ${stageIdx + 1}`, `${STAGES[stageIdx].name} — ${STAGES[stageIdx].blurb}`);
+  if (!tutorial) {
+    const L = LEVELS[stageIdx];
+    showBanner(`LEVEL ${stageIdx + 1}`, stageIdx < settings.level
+      ? `Warming up — ${L.section}, ${L.bpm} bpm. The ride climbs as you play well.`
+      : `${L.section} — ${SECTIONS[L.section]} The ride moves you up and down as you play.`);
+  }
   $('hint').classList.add('hidden');
   if (!tutorial && (stageIdx === 0 || !settings.rides)) {
     $('hint').textContent = touchy()
@@ -233,14 +250,17 @@ async function startRide(stageIdx, { tutorial: tut = false } = {}) {
   state = 'playing';
 }
 
-function endRide(quiet) {
+function endRide() {
   if (conductor) conductor.stop();
-  mastery.save();
-  if (game && !tutorial) {
-    settings.unlocked = Math.max(settings.unlocked, game.stage);
-    saveSettings();
-  }
-  if (!quiet) state = 'over';
+  if (game) game.end();
+  if (game && !tutorial && forcedLevel === null) saveLevel(game.stage);
+  state = 'over';
+}
+
+function saveLevel(i) {
+  settings.level = i;
+  settings.peakLevel = Math.max(settings.peakLevel || 0, i);
+  saveSettings();
 }
 
 function pause() {
@@ -265,32 +285,33 @@ function onEvent(type, data) {
     if (data.result === 'free') {
       if (data.home) popJudge('HOME', '#ffd27a', `key of ${KEY_NAMES[g.key]}`);
     } else {
-      stageDone++;
       const name = `${g.numeral} · ${g.symbol} <span class="pos">${song.rootless ? 'rootless ' : ''}${g.form}</span>`;
       if (data.result === 'ahead') popJudge('AHEAD!', '#ffd27a', name);
       else if (data.result === 'hit') popJudge('ROOT!', '#6bffb0', name);
       else if (data.result === 'late') popJudge('LATE', '#c8ff6b', name);
       else popJudge('MISS', '#ff3b5c', `it was ${name}`);
-      if (stageDone >= 3) $('hint').classList.add('hidden');
+      if (game.stats.hit + game.stats.late + game.stats.miss >= 3) $('hint').classList.add('hidden');
     }
     updateHud();
   } else if (type === 'stage') {
+    // A new rung has arrived (the band is playing it now)
     if (tutorial) return;
-    const i = data.gate.stage;
-    stageDone = 0;
+    const i = data.gate.stage, from = data.from;
     setStageHud(i);
-    if (data.gate.beat > 4) showBanner(`STAGE ${i + 1}`, `${STAGES[i].name} — ${STAGES[i].blurb}`);
-    settings.unlocked = Math.max(settings.unlocked, i);
-    saveSettings();
+    if (from !== i && data.gate.beat > 4) showBanner(i > from ? `LEVEL ${i + 1} ↑` : `LEVEL ${i + 1}`, describeStep(from, i));
+    if (forcedLevel === null) saveLevel(i);
+    updateHud();
+  } else if (type === 'levelDecision') {
+    showSign(data.to > data.from ? 'Sounding good — <b>a step up</b> is coming' : 'Let’s take it <b>a bit easier</b> for a while');
+    updateHud();
+  } else if (type === 'steady') {
+    if (data.top) showSign('<b>Top of the ladder.</b> Keep riding!');
+    updateHud();
   } else if (type === 'phrase') {
     const p = data.gate.phrase;
-    const el = $('sign');
-    el.innerHTML = p.willRepeat
+    showSign(p.willRepeat
       ? `That was <b>${p.name}</b> — once more, ride ahead of it`
-      : `That was <b>${p.name}</b> in ${p.keyName}`;
-    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
-  } else if (type === 'shield') {
-    updateHud();
+      : `That was <b>${p.name}</b> in ${p.keyName}`);
   } else if (type === 'tutorialDone') {
     $('caption').innerHTML = 'That\'s it — <b>you\'re the bass.</b>';
     setTimeout(() => {
@@ -305,10 +326,13 @@ function onEvent(type, data) {
       $('tutScore').textContent = `You found ${got} of ${mine.length} roots${got === mine.length ? ' — every one!' : '.'}`;
       show('tutDone');
     }, 2600);
-  } else if (type === 'over') {
-    endRide(false);
-    setTimeout(showResults, 1300);
   }
+}
+
+function showSign(html) {
+  const el = $('sign');
+  el.innerHTML = html;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
 
 // Tutorial captions: each one appears a little before its chord is called
@@ -352,7 +376,7 @@ function showBanner(big, sub) {
 }
 
 function setStageHud(i) {
-  $('stageName').textContent = tutorial ? 'First ride' : `${i + 1} · ${STAGES[i].name}${song && song.rootless ? ' · rootless' : ''}`;
+  $('stageName').textContent = tutorial ? 'First ride' : `Level ${i + 1} · ${LEVELS[i].section}${song && song.rootless ? ' · rootless' : ''}`;
 }
 
 function updateHud() {
@@ -360,9 +384,15 @@ function updateHud() {
   $('score').textContent = game.score.toLocaleString();
   $('mult').textContent = `×${game.mult}`;
   $('comboN').textContent = game.combo > 1 ? `${game.combo} in a row` : '';
-  $('shields').innerHTML = [0, 1, 2].map(i => `<span class="${i < game.shields ? '' : 'off'}">◆</span>`).join('');
-  const st = tutorial ? { gates: tutChords } : STAGES[game.stage];
-  $('stageFill').style.width = st.gates ? `${Math.min(100, (stageDone / st.gates) * 100)}%` : '100%';
+  // Form: your last chords at this level (the coach decides on 8)
+  const f = game.form.slice(-8);
+  $('form').innerHTML = Array.from({ length: 8 }, (_, i) => {
+    const v = f[i];
+    return `<i class="${v === undefined ? '' : v === 1 ? 'ok' : v > 0 ? 'late' : 'miss'}"></i>`;
+  }).join('');
+  // The bar: how far up the whole ladder you are (or through the tutorial)
+  const done = game.stats.hit + game.stats.late + game.stats.miss;
+  $('stageFill').style.width = tutorial ? `${Math.min(100, (done / tutChords) * 100)}%` : `${((game.stage + 1) / LEVELS.length) * 100}%`;
 }
 
 function showResults() {
@@ -370,9 +400,10 @@ function showResults() {
   const total = s.hit + s.late + s.miss;
   const best = game.score > settings.best;
   if (best) { settings.best = game.score; saveSettings(); }
-  $('resTitle').textContent = best ? 'New best!' : 'Out of shields';
+  $('resTitle').textContent = best ? 'New best score!' : 'Nice ride';
   $('resScore').textContent = game.score.toLocaleString();
-  $('resLines').innerHTML = `Reached stage <b>${game.stage + 1}</b> · ${STAGES[game.stage].name}<br>`
+  const startedAt = song.gates.length ? song.gates[0].stage : game.stage;
+  $('resLines').innerHTML = `Level <b>${startedAt + 1}</b> → peak <b>${game.peak + 1}</b> → ended on <b>${game.stage + 1}</b> · ${LEVELS[game.stage].section}, ${LEVELS[game.stage].bpm} bpm<br>`
     + `${total} chords · ${s.hit} on the root${s.ahead ? ` (${s.ahead} ahead of the band)` : ''} · ${s.late} late · ${s.miss} missed · best run ${game.bestCombo}`;
 
   const degs = Object.keys(s.byDeg).map(Number).sort((a, b) => a - b);
@@ -393,7 +424,7 @@ function showResults() {
   }
   $('resEars').innerHTML = html;
   $('hud').classList.add('hidden');
-  renderStagePick();
+  renderTitle();
   show('results');
 }
 
@@ -432,7 +463,7 @@ $('touch').addEventListener('pointercancel', () => { ptr = null; });
 document.addEventListener('keydown', e => {
   if (state === 'calib' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); calTap(); return; }
   if (state === 'title' && (e.code === 'Space' || e.code === 'Enter') && document.activeElement === document.body) {
-    e.preventDefault(); startRide(settings.stage); return;
+    e.preventDefault(); startRide(startLevel()); return;
   }
   if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
     if (state === 'playing') pause(); else if (state === 'paused') resume();
@@ -506,10 +537,10 @@ function frame(now) {
     for (const b of conductor.takeHeardBass()) showBassNote(b);
     if (tutorial) updateCaption(beat);
     const up = gates.find(g => g.beat >= beat - 0.25);
-    if (up && up.key !== shownKey) {
-      shownKey = up.key;
+    if (up && `${up.key}:${up.stage}` !== shownKey) {
+      shownKey = `${up.key}:${up.stage}`;
       world.setKey(up.key);
-      $('keyName').textContent = `Key of ${KEY_NAMES[up.key]}`;
+      $('keyName').textContent = `Key of ${KEY_NAMES[up.key]} · ${song.stages[up.stage].bpm} bpm`;
     }
   } else {
     // Attract mode: a silent ride at 96 bpm
@@ -520,7 +551,7 @@ function frame(now) {
     const next = gates.find(g => g.beat > beat && !g.free);
     if (next && next.beat - beat < 0.6) attractDeg = next.deg;
     const cur = gates.find(g => g.beat >= beat - 0.5);
-    lanes = cur ? cur.lanes : STAGES[1].lanes;
+    lanes = cur ? cur.lanes : LEVELS[0].lanes;
     deg = attractDeg;
     if (cur && cur.key !== shownKey) { shownKey = cur.key; world.setKey(cur.key); }
   }

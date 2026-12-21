@@ -8,8 +8,14 @@
 
 import { SCALE_DEGREES } from './theory.js';
 
-const MAX_SHIELDS = 3;
 const GRACE_SEC = 0.2;
+
+// The coach: every WINDOW chords at the current level, ≥ UP of the credit
+// (a root = 1, late = ½, miss = 0) moves you a rung up, below DOWN a rung
+// down; in between you stay and consolidate. Three misses in the last five
+// step down straight away — no waiting to be rescued. Six clean roots in a
+// row step up straight away.
+const WINDOW = 8, FAST = 6, FAST_SLOW = 4, UP = 0.9, DOWN = 0.65;
 
 // ── MASTERY (label fading) ──
 // Each degree earns mastery as you hit it; its lane label fades out as it
@@ -27,10 +33,15 @@ export const mastery = {
 };
 
 export class Game {
-  // practice: no shields lost, no mastery recorded (the tutorial)
+  // practice: no mastery recorded (the tutorial)
+  // adaptive: the coach moves you up and down the ladder
   // scoreMult: hard mode pays more
-  constructor({ song, conductor, bot = null, practice = false, scoreMult = 1, onEvent = () => {} }) {
+  constructor({ song, conductor, bot = null, practice = false, adaptive = false, scoreMult = 1, onEvent = () => {} }) {
     this.song = song;
+    this.adaptive = adaptive;
+    this.target = song.stageIdx; // the rung the coach has asked for
+    this.peak = song.stageIdx;   // highest rung reached this ride
+    this.form = [];              // credit per chord in the current window
     this.scoreMult = scoreMult;
     this.practice = practice;
     this.locked = false; // the tutorial is driving
@@ -44,7 +55,6 @@ export class Game {
     this.score = 0;
     this.combo = 0;
     this.bestCombo = 0;
-    this.shields = MAX_SHIELDS;
     this.over = false;
     this.stage = song.stageIdx;
     this.stats = { hit: 0, ahead: 0, late: 0, miss: 0, byDeg: {}, confusions: {} };
@@ -112,12 +122,11 @@ export class Game {
       if (pb < g.beat) break;
       const graceBeats = Math.min(0.75, (song.stages[g.stage].grace || GRACE_SEC) / song.spbAt(g.beat));
 
-      if (g.stageStart && g.stage !== this.stage) {
+      if (g.stageStart) {
+        const from = this.stage;
         this.stage = g.stage;
-        this.shields = Math.min(MAX_SHIELDS, this.shields + 1);
-        this.onEvent('stage', { gate: g });
-      } else if (g.stageStart) {
-        this.onEvent('stage', { gate: g });
+        this.peak = Math.max(this.peak, g.stage);
+        this.onEvent('stage', { gate: g, from });
       }
       if (g.keyStart) this.onEvent('key', { gate: g });
 
@@ -166,10 +175,7 @@ export class Game {
     let points = 0;
     if (result === 'miss') {
       this.combo = 0;
-      if (!this.practice) {
-        this.shields--;
-        mastery.miss(g.deg);
-      }
+      if (!this.practice) mastery.miss(g.deg);
       const k = g.deg + '>' + got;
       s.confusions[k] = (s.confusions[k] || 0) + 1;
     } else {
@@ -178,17 +184,44 @@ export class Game {
       this.combo++;
       this.bestCombo = Math.max(this.bestCombo, this.combo);
       if (!this.practice) mastery.hit(g.deg, result === 'late' ? 0.5 : 1);
-      if (this.combo % 12 === 0 && this.shields < MAX_SHIELDS) {
-        this.shields++;
-        this.onEvent('shield', {});
-      }
     }
     this.onEvent('judge', { gate: g, result, got, points });
-    if (this.shields <= 0) {
-      this.over = true;
-      mastery.save();
-      this.onEvent('over', {});
-    }
+    if (this.adaptive) this.coach(g, result);
+  }
+
+  // Only chords at the rung being judged count, so a step up is decided on
+  // how you do at the new level, not on what came before it.
+  coach(g, result) {
+    if (g.stage !== this.target) return;
+    this.form.push({ ahead: 1, hit: 1, late: 0.5, miss: 0 }[result]);
+    const recentMisses = this.form.slice(-5).filter(x => x === 0).length;
+    if (recentMisses >= 3) return this.moveLevel(-1);
+    // Clearly at home here: clean roots in a row, no need to wait for 8.
+    // Six of them — or four where chords last two bars (that's 8 bars).
+    const fast = this.song.stages[g.stage].barsPerChord > 1 ? FAST_SLOW : FAST;
+    if (this.form.length >= fast && this.form.every(x => x === 1)) return this.moveLevel(1);
+    if (this.form.length < WINDOW) return;
+    const acc = this.form.reduce((a, b) => a + b, 0) / this.form.length;
+    if (acc >= UP) this.moveLevel(1);
+    else if (acc < DOWN) this.moveLevel(-1);
+    else { this.form = []; this.onEvent('steady', { acc }); }
+  }
+
+  moveLevel(dir) {
+    this.form = [];
+    const to = Math.max(0, Math.min(this.song.stages.length - 1, this.target + dir));
+    if (to === this.target) { this.onEvent('steady', { top: dir > 0 }); return; }
+    const from = this.target;
+    this.target = to;
+    if (this.conductor.changeLevel) this.conductor.changeLevel(to);
+    else this.song.setLevel(to);
+    this.onEvent('levelDecision', { from, to });
+  }
+
+  // The player ends the ride
+  end() {
+    this.over = true;
+    if (!this.practice) mastery.save();
   }
 
   // Test driver: steers to the right lane shortly before each gate

@@ -5,12 +5,12 @@
 //
 //   node tools/fairness.mjs
 import { Song } from '../js/song.js';
-import { STAGES } from '../js/stages.js';
+import { LEVELS as STAGES } from '../js/stages.js';
 
 let seed = 42;
 const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
-console.log('stage                 bpm      R=0.30s           R=0.45s           R=0.60s');
+console.log('level                 bpm      R=0.30s           R=0.45s           R=0.60s');
 STAGES.forEach((st, i) => {
   const song = new Song({ startStage: i, rng, stages: STAGES.map((s, j) => (j === i ? { ...s, gates: null } : s)) });
   song.ensure(64 * 4);
@@ -25,7 +25,7 @@ STAGES.forEach((st, i) => {
     const n = gates.length, p = x => String(Math.round(100 * x / n)).padStart(3);
     return `${p(hit)}/${p(late)}/${p(miss)} %`;
   });
-  const bpms = `${st.bpm}${st.ramp ? '+' : ''}`;
-  console.log(`${(i + 1 + ' ' + st.name).padEnd(22)}${bpms.padEnd(9)}${cols.join('   ')}`);
+  const bpms = `${st.bpm}`;
+  console.log(`${(i + 1 + ' ' + st.section).padEnd(22)}${bpms.padEnd(9)}${cols.join('   ')}`);
 });
 console.log('\n(on time / late / miss, for a player who only reacts)');

@@ -572,9 +572,10 @@ export class World {
       this.gateVisuals = [];
       this.gatesSrc = gates;
     }
-    // Release gates well behind us
+    // Release gates well behind us, and any the song has re-planned away
     this.gateVisuals = this.gateVisuals.filter(v => {
-      if (v.userData.gate.beat < beat - 3) { v.visible = false; this.gatePool.push(v); return false; }
+      const g = v.userData.gate;
+      if (g.beat < beat - 3 || gates[g.idx] !== g) { v.visible = false; this.gatePool.push(v); return false; }
       return true;
     });
     const shown = new Set(this.gateVisuals.map(v => v.userData.gate));

@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Song } from '../js/song.js';
-import { STAGES } from '../js/stages.js';
+import { STAGES, LEVELS, describeStep } from '../js/stages.js';
+const firstRung = pred => LEVELS.findIndex(pred);
 import { planRootless, ROOTLESS, planPositions, PROGRESSIONS, CHORD_TONES, pc } from '../js/theory.js';
 
 function seeded(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
@@ -37,23 +38,7 @@ test('comp and bass events are time-ordered and never overlap a chord change', (
   for (let b = 4; b < 500; b += 2) assert.ok(beats.has(b), `bass on beat ${b}`);
 });
 
-test('stages advance after their gate count, starting with a home chord in a new key', () => {
-  const s = new Song({ startStage: 0, rng: seeded(11) });
-  s.ensure(2000);
-  const starts = s.gates.filter(g => g.stageStart);
-  assert.deepEqual(starts.map(g => g.stage), [0, 1, 2, 3, 4]);
-  for (const g of starts) assert.ok(g.free);
-  const stage0 = s.gates.filter(g => g.stage === 0 && !g.free).length;
-  assert.ok(stage0 >= STAGES[0].gates && stage0 < STAGES[0].gates + 5);
-});
 
-test('tempo map round-trips and ramps', () => {
-  const s = new Song({ startStage: 4, rng: seeded(5) });
-  s.ensure(500);
-  for (const b of [0, 3.5, 17, 64, 123.25, 400]) assert.ok(Math.abs(s.beatAt(s.timeOf(b)) - b) < 1e-9);
-  assert.ok(s.spbAt(400) < s.spbAt(10), 'speeds up');
-  assert.ok(60 / s.spbAt(1e6) <= STAGES[4].maxBpm + 1e-9);
-});
 
 test('rootless hard mode: no root, in range, smooth, ii-V-I guide tones resolve', () => {
   for (let key = 0; key < 12; key++) {
@@ -77,7 +62,7 @@ test('rootless hard mode: no root, in range, smooth, ii-V-I guide tones resolve'
 });
 
 test('later stages play each progression twice, in the same key', () => {
-  const s = new Song({ startStage: 3, rng: seeded(21) });
+  const s = new Song({ startStage: firstRung(l => l.repeats === 2), rng: seeded(21) });
   s.ensure(400);
   const ph = s.phrases;
   for (let i = 0; i + 1 < ph.length; i += 2) {
@@ -87,7 +72,7 @@ test('later stages play each progression twice, in the same key', () => {
 });
 
 test('a progression heard for the first time is called at least two beats early', () => {
-  const s = new Song({ startStage: 4, rng: seeded(9) });
+  const s = new Song({ startStage: firstRung(l => l.lead < 1), rng: seeded(9) });
   s.ensure(400);
   for (const p of s.phrases) {
     const first = p.gates.find(g => !g.free);
@@ -157,4 +142,90 @@ test('hard mode: the piano never plays the root', () => {
   const normal = new Song({ startStage: 1, rng: seeded(3) });
   normal.ensure(100);
   assert.ok(normal.gates.every(g => pc(g.notes[0]) === pc(g.key + g.deg)), 'positions: root in the left hand');
+});
+
+test('the ladder: small steps, one thing at a time', () => {
+  for (let i = 1; i < LEVELS.length; i++) {
+    const a = LEVELS[i - 1], b = LEVELS[i];
+    const changed = ['barsPerChord', 'lead', 'section'].filter(k => a[k] !== b[k]);
+    if (!changed.length) assert.ok(b.bpm > a.bpm && b.bpm - a.bpm <= 8, `rung ${i}: tempo step ${a.bpm}→${b.bpm}`);
+    else assert.ok(b.bpm <= a.bpm, `rung ${i}: harder structure comes with the tempo eased back (${a.bpm}→${b.bpm})`);
+    assert.ok(describeStep(i - 1, i).length > 5 && describeStep(i, i - 1).length > 5);
+  }
+});
+
+test('changing level mid-ride: up and down, tempo follows, chords never swallowed', () => {
+  const s = new Song({ startStage: 0, rng: seeded(77) });
+  const path = [0, 3, 6, 10, 5, 12, 8, 2, 20, 30, 18];
+  let beat = 0;
+  for (const lv of path) {
+    s.setLevel(lv);
+    beat += 40;
+    s.ensure(beat);
+  }
+  s.ensure(beat + 60);
+  for (const g of s.gates) {
+    if (g.end !== null) assert.ok(g.end - g.beat >= 2 - 1e-9, `chord at ${g.beat} keeps two beats (end ${g.end})`);
+    assert.ok(g.lanes.includes(g.deg));
+  }
+  for (let i = 1; i < s.gates.length; i++) assert.ok(s.gates[i].beat > s.gates[i - 1].beat);
+  for (let i = 1; i < s.gates.length; i++) {
+    const g = s.gates[i];
+    if (g.end !== null) assert.ok(s.comp.some(c => c.beat >= g.call - 1e-9 && c.beat < g.end), `chord ${i} is comped`);
+  }
+  // tempo map follows the rungs and round-trips
+  for (const b of [0, 13.5, 99, 250, 420]) assert.ok(Math.abs(s.beatAt(s.timeOf(b)) - b) < 1e-9);
+  const lastStage = s.gates[s.gates.length - 1].stage;
+  assert.ok(Math.abs(60 / s.spbAt(s.gates[s.gates.length - 1].beat) - LEVELS[lastStage].bpm) < 1e-6);
+  // a change of lanes starts a new key with HOME
+  for (let i = 1; i < s.gates.length; i++) {
+    const a = s.gates[i - 1], b = s.gates[i];
+    if (a.lanes.join() !== b.lanes.join()) assert.ok(b.free && b.keyStart, `new lanes at gate ${i} start with HOME`);
+  }
+});
+
+test('the coach: up on ≥90 %, hold in between, back on a bad run', async () => {
+  const { Game } = await import('../js/game.js');
+  const song = new Song({ startStage: 5, rng: seeded(4) });
+  const events = [];
+  const game = new Game({ song, conductor: { heardBeat: () => 0, onLaneChange() {} }, adaptive: true, practice: true, onEvent: (t, d) => events.push([t, d]) });
+  const at = stage => ({ stage, deg: 0 });
+  const feed = (stage, results) => results.forEach(r => game.coach(at(stage), r));
+
+  feed(5, Array(6).fill('hit'));
+  assert.equal(game.target, 6, '6 clean in a row → up straight away');
+  assert.equal(song.stageIdx, 6);
+  feed(5, Array(8).fill('miss'));
+  assert.equal(game.target, 6, 'chords from the old level don\'t count');
+  feed(6, ['hit', 'hit', 'late', 'miss', 'hit', 'hit', 'late', 'hit']); // 6/8 = 0.75
+  assert.equal(game.target, 6, '75 % → stay and consolidate');
+  feed(6, ['hit', 'hit', 'hit', 'late', 'hit', 'hit', 'hit', 'hit']); // 7.5/8 = 0.94
+  assert.equal(game.target, 7, '≥ 90 % over 8 → up');
+  feed(7, ['hit', 'miss', 'hit', 'miss', 'miss']);
+  assert.equal(game.target, 6, '3 misses in 5 → straight back a rung');
+  feed(6, ['hit', 'late', 'miss', 'late', 'hit', 'miss', 'late', 'hit']); // 4.5/8 = 0.56
+  assert.equal(game.target, 5, 'below 65 % over 8 → back a rung');
+  assert.deepEqual(events.filter(e => e[0] === 'levelDecision').map(e => [e[1].from, e[1].to]), [[5, 6], [6, 7], [7, 6], [6, 5]]);
+});
+
+test('rewind: a level change replans only the unscheduled future', () => {
+  const s = new Song({ startStage: 9, rng: seeded(12) });
+  s.ensure(120);
+  // pretend audio has been scheduled up to beat 40
+  const compIdx = s.comp.findIndex(c => c.beat >= 40), bassIdx = s.bass.findIndex(b => b.beat >= 40);
+  const keptComp = s.comp.slice(0, compIdx).map(c => c.beat + ':' + c.notes.join());
+  const keptBass = s.bass.slice(0, bassIdx).map(b => b.beat);
+  const dropped = s.rewind(41, compIdx, bassIdx);
+  assert.ok(dropped > 0, 'something was replanned');
+  s.setLevel(14);
+  s.ensure(200);
+  assert.deepEqual(s.comp.slice(0, compIdx).map(c => c.beat + ':' + c.notes.join()), keptComp, 'scheduled piano untouched');
+  assert.deepEqual(s.bass.slice(0, bassIdx).map(b => b.beat), keptBass, 'scheduled bass untouched');
+  const firstNew = s.gates.find(g => g.stage === 14);
+  assert.ok(firstNew && firstNew.call >= 40, `new level starts soon after the scheduled part (gate ${firstNew && firstNew.beat})`);
+  assert.ok(firstNew.beat <= 80, 'and not after a long wait');
+  for (let i = 1; i < s.gates.length; i++) assert.ok(s.gates[i].beat > s.gates[i - 1].beat);
+  for (const g of s.gates) if (g.end !== null) assert.ok(g.end - g.beat >= 2 - 1e-9);
+  for (let b = 4; b < 190; b += 2) assert.ok(s.bass.some(x => x.beat === b), `bass on ${b}`);
+  for (const b of [0, 50, 130]) assert.ok(Math.abs(s.beatAt(s.timeOf(b)) - b) < 1e-9);
 });

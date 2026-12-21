@@ -26,7 +26,7 @@
         <div id="stageBar"><div id="stageFill"></div></div>
       </div>
       <div class="hud-right">
-        <div id="shields"></div>
+        <div id="form" title="Your last chords at this level"></div>
         <button id="pauseBtn" aria-label="Pause">❚❚</button>
         <button id="skipBtn">Skip</button>
       </div>
@@ -45,7 +45,8 @@
         <h1>ROOT<span>RIDER</span></h1>
         <p class="tag">The band has no bass player. <b>You</b> are the bass.<br>Steer onto the root of every chord — by ear.</p>
         <button id="playBtn" class="primary">Ride</button>
-        <div id="stagePick"></div>
+        <p id="levelLine" class="small"></p>
+        <button id="fromStartBtn" class="small-btn">Start from level 1</button>
         <label class="hard"><input type="checkbox" id="rootlessToggle"> <b>Rootless piano</b> — hard mode: the piano never plays the root, you only hear it implied. Points ×1.5.</label>
         <div class="row">
           <button id="tutBtn">First ride</button>
@@ -55,6 +56,7 @@
         <div id="how" class="hidden">
           <p>A trio plays: drums and a piano. No bass — that's you. Every glowing <b>gate</b> sits on a downbeat. Be in the lane of the chord's <b>root</b> when it lands, and your bass note locks in with the band. Wrong lane, and you'll hear it.</p>
           <p>Lanes are scale degrees: <b>I</b> is home. Each new key starts with a free <b>HOME</b> chord so you can hear where I is. The shimmering stretch before a gate is when the piano plays the next chord — listen there.</p>
+          <p>No game over. The ride <b>grows with you</b>: play well and it gets a little faster or harder, one small step at a time; struggle and it eases off. The dots top right are your last chords. Your level is saved.</p>
           <p>Lane labels fade out as you master each degree, and come back if you start missing it.</p>
           <p><b>Phone:</b> swipe left/right, or tap a lane. <b>Keyboard:</b> ← → (or A D), 1–7 jumps to a degree, P pauses.</p>
         </div>
@@ -82,14 +84,14 @@
         <h2>Paused</h2>
         <button id="resumeBtn" class="primary">Resume</button>
         <label class="vol">Bass volume <input type="range" id="bassVol2" min="0" max="150" step="5"> <span class="volVal"></span></label>
-        <button id="quitBtn">Quit</button>
+        <button id="endBtn">End ride</button>
       </div>
     </section>
 
     <!-- Results -->
     <section id="results" class="screen hidden">
       <div class="panel">
-        <h2 id="resTitle">Out of shields</h2>
+        <h2 id="resTitle">Nice ride</h2>
         <div id="resScore"></div>
         <div id="resLines"></div>
         <div id="resEars"></div>
@@ -106,9 +108,9 @@
         <h2>You're the bass 🎸</h2>
         <p id="tutScore" class="tag"></p>
         <p class="tag">Listen to the piano's chord, steer to its root, and your note locks in with the band. Green ring: root. Red ring: clash.</p>
-        <p class="small">From here the glow is gone, the labels fade as you learn each lane, and the band gets faster and harder.</p>
+        <p class="small">From here the glow is gone, the labels fade as you learn each lane, and the ride gets faster and harder step by step as you play well — and eases off when you struggle.</p>
         <div class="row">
-          <button id="tutRideBtn" class="primary">Ride stage 1</button>
+          <button id="tutRideBtn" class="primary">Start riding</button>
           <button id="tutAgainBtn">Again</button>
         </div>
       </div>
