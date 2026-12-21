@@ -283,7 +283,7 @@ export class World {
   bassPulse(kind) {
     const r = this.rings[this.ringNext];
     this.ringNext = (this.ringNext + 1) % this.rings.length;
-    r.material.color.set({ root: 0x6bffb0, wrong: 0xff3b5c, home: 0xffd27a }[kind]);
+    r.material.color.set({ root: 0x6bffb0, wrong: 0xff3b5c, home: 0xffd27a, hold: 0xb8b0e8 }[kind]);
     r.userData.life = 1;
   }
 

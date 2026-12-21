@@ -169,7 +169,7 @@ export class Song {
         prevDeg: i > 0 ? chords[i - 1].deg : (this.gates.length ? this.gates[this.gates.length - 1].deg : null),
         result: null,
       };
-      if (this.open) this.close(this.open, call);
+      if (this.open) this.close(this.open, gate);
       this.open = gate;
       this.gates.push(gate);
       phrase.gates.push(gate);
@@ -189,27 +189,37 @@ export class Song {
     }
   }
 
-  // A chord's successor has been called: now its comping and bass can be
-  // written out.
-  close(gate, end) {
+  // A chord's successor is known: now its comping and bass can be written.
+  close(gate, next) {
+    const end = next.call;
     gate.end = end;
+    gate.nextBeat = next.beat;
     const { call, beat } = gate;
 
-    // Comping: the call, the answer on the downbeat (when the call came
-    // early enough to be a separate hit), and a lighter push later on.
+    // Comping, in swing time: the call (on a beat, or pushed a swung eighth
+    // early), then each bar's downbeat and its swung "and of 2" — the
+    // Charleston rhythm.
+    const SWUNG = 2 / 3;
     const hits = [{ b: call, vel: 0.95 }];
-    if (beat - call >= 1) hits.push({ b: beat, vel: 0.7 });
-    else if (end - beat > 2.2) hits.push({ b: beat + 1.5, vel: 0.55 });
-    if (end - beat > 3.2) hits.push({ b: beat + 2.5, vel: 0.5 });
+    for (let bar = Math.floor(call / 4) * 4; bar < end; bar += 4) {
+      if (bar > call + 0.99) hits.push({ b: bar, vel: 0.7 });
+      const off = bar + 1 + SWUNG;
+      if (off > call + 0.99) hits.push({ b: off, vel: 0.5 });
+    }
     const ok = hits.filter(h => h.b < end - 0.3).sort((a, b) => a.b - b.b);
     ok.forEach((h, i) => {
-      const next = i + 1 < ok.length ? ok[i + 1].b : end;
-      this.comp.push({ beat: h.b, dur: Math.max(0.3, next - h.b - 0.05), notes: gate.notes, vel: h.vel });
+      const nb = i + 1 < ok.length ? ok[i + 1].b : end;
+      this.comp.push({ beat: h.b, dur: Math.max(0.3, nb - h.b - 0.05), notes: gate.notes, vel: h.vel });
     });
 
-    // Bass: half notes from the gate until the next chord is called
-    for (let b = beat; b < end - 0.25; b += 2) {
-      this.bass.push({ beat: b, dur: Math.min(2, end - b) - 0.05, gate, first: b === beat });
+    // Bass (you): half notes on 1 and 3 of every bar, never silent, from
+    // this gate to the next. Once the piano has called the next chord the
+    // bass is still yours — hold the old root like a real bassist and move
+    // on the downbeat, or move early if you've heard it. `gate` on each
+    // event is the chord sounding at that moment.
+    for (let b = beat; b < next.beat - 0.01; b += 2) {
+      const sounding = b >= next.call - 1e-9 ? next : gate;
+      this.bass.push({ beat: b, dur: Math.min(2, next.beat - b) - 0.05, gate: sounding, owner: gate, first: b === beat });
     }
   }
 }

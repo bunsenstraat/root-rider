@@ -226,7 +226,10 @@ function updateCaption(beat) {
 // Each bass note you play, as you hear it: a ring from the bike and a
 // readout, green on the root, red off it, gold for a HOME chord.
 function showBassNote(b) {
-  const kind = b.gate.free ? 'home' : b.deg === b.gate.deg ? 'root' : 'wrong';
+  // Before the gate the chord has only just been called: holding the old
+  // root there is fine (neutral), not wrong
+  const early = b.beat < b.gate.beat - 0.01;
+  const kind = b.gate.free ? 'home' : b.deg === b.gate.deg ? 'root' : early ? 'hold' : 'wrong';
   world.bassPulse(kind);
   const el = $('bassNote');
   el.innerHTML = `your bass: <b>${KEY_NAMES[pc(b.gate.key + b.deg)]}</b> <span>${NUMERALS[b.deg]}</span>`;

@@ -21,10 +21,14 @@ shields, nothing saved to your mastery.
 - **Lanes are degrees.** `I` is home. Each new key opens with a free **HOME**
   chord: the tonic, with the bass on it, so you can hear where I is.
 - **Listen in the shimmer.** The glowing stretch of road before a gate is
-  where the piano plays the next chord. Your bass plays from the gate on.
+  where the piano plays the next chord *early* (the "call") so you have time
+  to hear it. Your bass never stops: half notes on 1 and 3 of every bar. Hold
+  the old root through the call like a real bassist and move by the
+  downbeat — or move as soon as you've heard it.
 - **That note is you.** Each time your bass note plays, a ring pulses out
   from the bike and the corner readout shows it (`your bass: D ii`):
-  green on the root, red off it, gold on a HOME chord.
+  green on the root, red off it, gold on a HOME chord, lilac while you're
+  still holding the old root under a chord that's just been called.
 - **Labels fade** as you master each degree (stored per degree across
   sessions) and come back when you start missing it.
 - **Misses teach.** The right lane lights amber, yours red, and the pop-up
@@ -47,7 +51,7 @@ shields, nothing saved to your mastery.
 | 2 | Two-Five Junction | I ii IV V vi | Rootless voicings — the root is only implied. ii-V-I, turnarounds… |
 | 3 | Night Shift | + iii | One chord per bar, called two beats early; progressions repeat |
 | 4 | Pushed | same | Called one beat early (new progressions still get two) |
-| 5 | Ahead of the Band | same | Half-beat anticipation, like a real comper, with a wider late window. A quick ear survives on LATE; knowing the changes scores AHEAD. Endless, speeding up |
+| 5 | Ahead of the Band | same | A swung-eighth anticipation, like a real comper, with a wider late window. A quick ear survives on LATE; knowing the changes scores AHEAD. Endless, speeding up |
 
 ### Controls
 
@@ -96,9 +100,10 @@ npm test
 - `js/song.js` — the chart, generated a few phrases ahead, all in beats with a
   tempo map. Each chord has a *call* (piano first plays it), a *gate*
   (downbeat where the bass must be on the root) and an *end*.
-- `js/conductor.js` — lookahead scheduler on the audio clock. The bass is
-  decided ~35 ms before each hit, from your lane; a lane change just after a
-  hit slides the note.
+- `js/conductor.js` — lookahead scheduler on the audio clock: everything,
+  the bass included, is scheduled 150 ms ahead, so a busy phone can't make
+  the bass drag. Steering after a bass note was scheduled re-aims it on the
+  same beat; steering just after it started slides it.
 - `js/audio.js` — instruments rendered once into buffers (NoteChaser's piano
   recipe; Karplus-Strong bass; synthesised drum kit), small reverb, limiter.
   Mix: the piano leads (it's the question), the bass sits ~4 dB under it,

@@ -378,6 +378,10 @@ class Audio {
     src.stop(start + end + 0.02);
     return {
       start, src, gain: g,
+      // Not started yet: make sure it never plays
+      cancel() {
+        try { g.gain.cancelScheduledValues(0); g.gain.value = 0; src.stop(ctx.currentTime); } catch (e) {}
+      },
       stop(at) {
         const t = Math.max(at, ctx.currentTime);
         try {

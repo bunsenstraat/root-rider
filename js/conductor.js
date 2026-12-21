@@ -8,8 +8,11 @@
 import { audio } from './audio.js';
 import { bassMidi } from './theory.js';
 
-const LOOKAHEAD = 0.12;      // seconds, for drums and piano
-const BASS_LOOKAHEAD = 0.035; // the bass waits for your steering
+// Everything, the bass included, is handed to the audio clock this far
+// ahead. A busy phone can wake the timer late; with a short lookahead that
+// made the bass drag behind the band. Steering after a bass note has been
+// scheduled re-aims it (see onLaneChange), so it can still follow you.
+const LOOKAHEAD = 0.15;
 
 export class Conductor {
   constructor(song, { getDegree, calib = 0 }) {
@@ -80,7 +83,7 @@ export class Conductor {
     }
 
     // Bass — you
-    while (this.bassIdx < song.bass.length && this.at(song.bass[this.bassIdx].beat) < now + BASS_LOOKAHEAD) {
+    while (this.bassIdx < song.bass.length && this.at(song.bass[this.bassIdx].beat) < horizon) {
       const ev = song.bass[this.bassIdx++];
       const deg = ev.gate.free ? 0 : this.getDegree();
       this.playBass(ev, deg, this.at(ev.beat));
@@ -92,24 +95,35 @@ export class Conductor {
     const dur = ev.dur * this.song.spbAt(ev.beat);
     const voice = audio.bass(midi, when, dur, ev.first ? 0.95 : 0.8);
     this.liveBass = { voice, ev, midi, at: when, deg };
-    this.bassLog.push({ at: when, deg, gate: ev.gate });
+    this.bassLog.push({ at: when, deg, gate: ev.gate, beat: ev.beat });
   }
 
-  // You changed lane. If a bass note has only just started (or is about to),
-  // slide it to the new lane: a late fix should sound like a late fix, not
-  // like the wrong note ringing on.
+  // You changed lane. A bass note that's scheduled but hasn't sounded is
+  // re-aimed to the new lane, on the same beat. One that has only just
+  // started slides: a late fix should sound like a late fix, not like the
+  // wrong note ringing on.
   onLaneChange(deg) {
     const lb = this.liveBass;
     if (!lb || lb.ev.gate.free || lb.deg === deg) return;
     const now = audio.now;
+    const total = lb.ev.dur * this.song.spbAt(lb.ev.beat);
+    const midi = bassMidi(lb.ev.gate.key, deg);
+    const level = lb.ev.first ? 0.95 : 0.8;
+    if (lb.at > now + 0.003) {
+      lb.voice.cancel();
+      const voice = audio.bass(midi, lb.at, total, level);
+      this.liveBass = { voice, ev: lb.ev, midi, at: lb.at, deg };
+      const logged = this.bassLog.find(x => x.at === lb.at);
+      if (logged) logged.deg = deg;
+      return;
+    }
     if (now - lb.at > 0.22) return;
     lb.voice.stop(now);
-    const remaining = lb.ev.dur * this.song.spbAt(lb.ev.beat) - Math.max(0, now - lb.at);
+    const remaining = total - (now - lb.at);
     if (remaining < 0.15) return;
-    const midi = bassMidi(lb.ev.gate.key, deg);
-    const voice = audio.bass(midi, Math.max(now, lb.at), remaining, lb.ev.first ? 0.95 : 0.8);
-    this.liveBass = { voice, ev: lb.ev, midi, at: Math.max(now, lb.at), deg };
-    this.bassLog.push({ at: Math.max(now, lb.at), deg, gate: lb.ev.gate, slide: true });
+    const voice = audio.bass(midi, now, remaining, level);
+    this.liveBass = { voice, ev: lb.ev, midi, at: now, deg };
+    this.bassLog.push({ at: now, deg, gate: lb.ev.gate, beat: lb.ev.beat, slide: true });
   }
 
   // A light jazz groove: ride on every beat with the swung skip on 2 and 4,

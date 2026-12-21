@@ -119,6 +119,7 @@ h2 { font-size: 1.8rem; font-weight: 900; letter-spacing: 0.05em; }
 #bassNote.root b { color: #6bffb0; }
 #bassNote.wrong b { color: #ff3b5c; }
 #bassNote.home b { color: #ffd27a; }
+#bassNote.hold b { color: #d8d0ff; }
 
 #skipBtn { display: none; }
 #hud.tutorial #skipBtn { display: inline-block; }

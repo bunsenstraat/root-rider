@@ -7,7 +7,8 @@
 //                with it); 1 = one chord per bar
 //   lead         beats between the piano first sounding a chord and the
 //                downbeat where your bass must be on its root. 4 is a whole
-//                bar to think; 0.5 is a real pianist's anticipation, and
+//                bar to think; 1/3 — a swung eighth — is a real pianist's
+//                anticipation, and
 //                from there you're steering by knowing the progression.
 //   rootInComp   the piano plays the root too (training wheels)
 //   gates        chords to ride before the next stage (null = endless)
@@ -43,8 +44,8 @@ export const STAGES = [
     bpm: 100, ramp: 1, gates: 18, keyEvery: 2, repeats: 2,
   },
   {
-    name: 'Ahead of the Band', blurb: 'Half-beat anticipation, like a real comper. React and you’ll be late; know the changes and you’ll be ahead. Endless, and it speeds up.',
-    lanes: [0, 2, 4, 5, 7, 9], progs: S3, barsPerChord: 1, lead: 0.5, rootInComp: false,
+    name: 'Ahead of the Band', blurb: 'Anticipation, like a real comper: the chord comes a swung eighth early. React and you’ll be late; know the changes and you’ll be ahead. Endless, and it speeds up.',
+    lanes: [0, 2, 4, 5, 7, 9], progs: S3, barsPerChord: 1, lead: 1 / 3, rootInComp: false,
     bpm: 104, ramp: 2, maxBpm: 160, gates: null, keyEvery: 2, repeats: 2, grace: 0.32,
   },
 ];

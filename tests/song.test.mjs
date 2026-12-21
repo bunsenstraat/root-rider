@@ -28,7 +28,13 @@ test('comp and bass events are time-ordered and never overlap a chord change', (
   const s = new Song({ startStage: 0, rng: seeded(3) });
   s.ensure(600);
   for (const arr of [s.comp, s.bass]) for (let i = 1; i < arr.length; i++) assert.ok(arr[i].beat >= arr[i - 1].beat);
-  for (const b of s.bass) assert.ok(b.beat + b.dur <= b.gate.end + 1e-9, 'bass stops when next chord is called');
+  for (const b of s.bass) {
+    assert.equal(b.beat % 2, 0, 'bass on beats 1 and 3');
+    assert.ok(b.beat + b.dur <= b.owner.nextBeat + 1e-9, 'bass stops by the next gate');
+  }
+  // Never silent: from the first gate on, a bass note on every 1 and 3
+  const beats = new Set(s.bass.map(b => b.beat));
+  for (let b = 4; b < 500; b += 2) assert.ok(beats.has(b), `bass on beat ${b}`);
 });
 
 test('stages advance after their gate count, starting with a home chord in a new key', () => {
@@ -76,9 +82,9 @@ test('a progression heard for the first time is called at least two beats early'
   for (const p of s.phrases) {
     const first = p.gates.find(g => !g.free);
     const lead = first.beat - first.call;
-    if (p.repeat) assert.equal(lead, 0.5);
+    if (p.repeat) assert.ok(Math.abs(lead - 1 / 3) < 1e-9);
     else assert.ok(lead >= 2, `fresh progression lead ${lead}`);
-    for (const g of p.gates.filter(x => !x.free && x !== first)) assert.equal(g.beat - g.call, 0.5);
+    for (const g of p.gates.filter(x => !x.free && x !== first)) assert.ok(Math.abs(g.beat - g.call - 1 / 3) < 1e-9);
   }
 });
 
@@ -92,4 +98,15 @@ test('the tutorial script plays as written, in C, then ends', async () => {
   assert.equal(g.filter(x => x.tutEnd).length, 1);
   assert.equal(g.findIndex(x => x.tutEnd), 14, 'ends after 1 home + 14 chords');
   assert.ok(g[0].caption && g[4].tut === 'guided' && g[4].caption);
+});
+
+test('piano comps in swing time: hits on beats or swung eighths only', () => {
+  for (let st = 0; st < STAGES.length; st++) {
+    const s = new Song({ startStage: st, rng: seeded(31 + st) });
+    s.ensure(300);
+    for (const c of s.comp) {
+      const frac = ((c.beat % 1) + 1) % 1;
+      assert.ok(frac < 1e-9 || Math.abs(frac - 2 / 3) < 1e-9, `stage ${st}: hit at ${c.beat}`);
+    }
+  }
 });
