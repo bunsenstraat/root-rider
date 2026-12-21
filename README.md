@@ -21,18 +21,24 @@ groove.
 - **Misses teach.** The right lane lights amber, yours red, and the pop-up
   names the chord (`it was ii · D-7`). After each phrase a sign names what
   you just played (`That was ii-V-I in E♭`).
+- **Ride ahead of the band.** From stage 3 each progression plays twice,
+  like a chorus. Be in the right lane *before* the piano plays the chord
+  (having been on the previous root) and you score **AHEAD!** (150 vs 100).
+  A progression you haven't heard yet is always called at least two beats
+  early: you can't be expected to predict a coin flip.
 - Combo multiplier up to ×4; three shields; every 12 in a row (and every
-  new stage) gives one back.
+  new stage) gives one back. LATE (fixed within the grace window) keeps
+  your combo at half points.
 
 ### Stages
 
 | # | Stage | Lanes | What changes |
 |---|-------|-------|--------------|
-| 1 | Home Lights | I IV V | Call-and-answer: a whole bar to listen; piano plays the root too |
+| 1 | Home Lights | I IV V | Call-and-answer: a whole bar to listen; piano plays the root too. 88 bpm |
 | 2 | Two-Five Junction | I ii IV V vi | Rootless voicings — the root is only implied. ii-V-I, turnarounds… |
-| 3 | Night Shift | + iii | One chord per bar, called two beats early |
-| 4 | Pushed | same | Called one beat early |
-| 5 | Ahead of the Band | same | Half-beat anticipation, like a real comper: you can only make it if you know where the changes go. Endless, speeding up |
+| 3 | Night Shift | + iii | One chord per bar, called two beats early; progressions repeat |
+| 4 | Pushed | same | Called one beat early (new progressions still get two) |
+| 5 | Ahead of the Band | same | Half-beat anticipation, like a real comper, with a wider late window. A quick ear survives on LATE; knowing the changes scores AHEAD. Endless, speeding up |
 
 ### Controls
 
@@ -55,8 +61,15 @@ python3 -m http.server 8080
 Then visit http://localhost:8080. (Opening `index.html` from disk won't work:
 ES modules need http.)
 
-Test hooks: `?stage=3` starts on a stage; `?bot=perfect|sloppy|wrong` lets a
-bot steer (for checking timing and the results screen).
+Test hooks: `?stage=3` starts on a stage; `?bot=perfect|react|sloppy|wrong`
+lets a bot steer (for checking timing and the results screen).
+
+Difficulty check — how a player who only *reacts* (no foresight) fares on
+each stage, for a few reaction times:
+
+```bash
+node tools/fairness.mjs
+```
 
 Tests (pure logic: chart generation, tempo map, voicings):
 

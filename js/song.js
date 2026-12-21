@@ -36,6 +36,7 @@ export class Song {
     this.open = null;           // newest chord: its end isn't known yet
     this.forceKeyChange = true; // every stage starts with a home chord
     this.firstPhrase = true;
+    this.repeatLeft = 0;
   }
 
   // ── TEMPO MAP ──
@@ -73,26 +74,47 @@ export class Song {
 
   appendPhrase() {
     const st = this.stages[this.stageIdx];
-    const keyChange = this.forceKeyChange || this.phrasesInKey >= st.keyEvery;
-    if (keyChange) {
-      if (!this.firstPhrase) this.key = pc(this.key + 1 + Math.floor(this.rng() * 11));
-      this.phrasesInKey = 0;
-      this.forceKeyChange = false;
+    // Later stages play each progression twice, like a tune's chorus: the
+    // first time you hear it, the second time you can know where it goes.
+    const repeat = this.repeatLeft > 0;
+    let keyChange = false;
+    if (repeat) {
+      this.repeatLeft--;
+    } else {
+      keyChange = this.forceKeyChange || this.phrasesInKey >= st.keyEvery;
+      if (keyChange) {
+        if (!this.firstPhrase) this.key = pc(this.key + 1 + Math.floor(this.rng() * 11));
+        this.phrasesInKey = 0;
+        this.forceKeyChange = false;
+      }
+      this.repeatLeft = (st.repeats || 1) - 1;
     }
     const newStage = this.stagePhrases === 0;
     this.firstPhrase = false;
 
-    const pool = st.progs.length > 1 ? st.progs.filter(p => p !== this.lastProg) : st.progs;
-    const progName = this.pick(pool);
-    this.lastProg = progName;
+    let progName = this.lastProg;
+    if (!repeat) {
+      const pool = st.progs.length > 1 ? st.progs.filter(p => p !== this.lastProg) : st.progs;
+      progName = this.pick(pool);
+      this.lastProg = progName;
+    }
 
     const chords = [];
     if (keyChange) chords.push({ deg: 0, q: 'Maj7', free: true });
     for (const [deg, q] of PROGRESSIONS[progName]) chords.push({ deg, q, free: false });
 
+    // How early the piano calls each chord. The first chord of a progression
+    // you haven't heard yet can't be predicted, so it always gets at least
+    // two beats; after that, knowing the progression is the point.
+    const leads = chords.map((c, i) => {
+      if (c.free) return 0;
+      const first = i === 0 || chords[i - 1].free;
+      return first && !repeat ? Math.max(st.lead, Math.min(2, st.barsPerChord * 4 - 2)) : st.lead;
+    });
+
     // Tempo for this phrase, from the bar its first chord is called in
     const bpm = Math.min(st.maxBpm || 999, st.bpm + st.ramp * this.stagePhrases);
-    const firstCall = chords[0].free ? this.nextGate : this.nextGate - st.lead;
+    const firstCall = this.nextGate - leads[0];
     this.setTempo(Math.floor(firstCall / 4) * 4, bpm);
 
     const voicings = planVoicings(
@@ -102,14 +124,17 @@ export class Song {
     this.prevVoicing = voicings[voicings.length - 1];
 
     const L = st.barsPerChord * 4;
-    const phrase = { name: progName, key: this.key, keyName: KEY_NAMES[this.key], gates: [] };
+    const phrase = {
+      name: progName, key: this.key, keyName: KEY_NAMES[this.key], gates: [],
+      repeat, willRepeat: this.repeatLeft > 0,
+    };
     let g = this.nextGate;
     chords.forEach((c, i) => {
       if (i > 0) {
         const prev = chords[i - 1];
-        g += prev.free ? 4 * Math.ceil((4 + st.lead) / 4) : L;
+        g += prev.free ? 4 * Math.ceil((4 + leads[i]) / 4) : L;
       }
-      const call = c.free ? g : g - st.lead;
+      const call = g - leads[i];
       const notes = voicings[i].slice();
       if (st.rootInComp) notes.unshift(48 + pc(this.key + c.deg));
       const gate = {
@@ -126,6 +151,7 @@ export class Song {
         notes,
         phrase,
         phraseEnd: i === chords.length - 1,
+        prevDeg: i > 0 ? chords[i - 1].deg : (this.gates.length ? this.gates[this.gates.length - 1].deg : null),
         result: null,
       };
       if (this.open) this.close(this.open, call);
@@ -137,13 +163,14 @@ export class Song {
     this.phrases.push(phrase);
     this.nextGate = g + L;
 
-    this.phrasesInKey++;
+    if (!repeat) this.phrasesInKey++;
     this.stagePhrases++;
-    if (st.gates && this.stageGates >= st.gates && this.stageIdx < this.stages.length - 1) {
+    if (st.gates && this.stageGates >= st.gates && this.repeatLeft === 0 && this.stageIdx < this.stages.length - 1) {
       this.stageIdx++;
       this.stageGates = 0;
       this.stagePhrases = 0;
       this.forceKeyChange = true;
+      this.repeatLeft = 0;
     }
   }
 

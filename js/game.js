@@ -30,7 +30,7 @@ export class Game {
   constructor({ song, conductor, bot = null, onEvent = () => {} }) {
     this.song = song;
     this.conductor = conductor;
-    this.bot = bot; // null | 'perfect' | 'sloppy' | 'wrong'
+    this.bot = bot; // null | 'perfect' | 'sloppy' | 'wrong' | 'react'
     this.onEvent = onEvent;
     this.deg = 0;
     this.lanes = song.stages[song.stageIdx].lanes;
@@ -42,7 +42,7 @@ export class Game {
     this.shields = MAX_SHIELDS;
     this.over = false;
     this.stage = song.stageIdx;
-    this.stats = { hit: 0, late: 0, miss: 0, byDeg: {}, confusions: {} };
+    this.stats = { hit: 0, ahead: 0, late: 0, miss: 0, byDeg: {}, confusions: {} };
     this.lastBeat = 0;
   }
 
@@ -96,7 +96,7 @@ export class Game {
     while (this.judgeIdx < song.gates.length) {
       const g = song.gates[this.judgeIdx];
       if (pb < g.beat) break;
-      const graceBeats = Math.min(0.5, GRACE_SEC / song.spbAt(g.beat));
+      const graceBeats = Math.min(0.75, (song.stages[g.stage].grace || GRACE_SEC) / song.spbAt(g.beat));
 
       if (g.stageStart && g.stage !== this.stage) {
         this.stage = g.stage;
@@ -118,7 +118,7 @@ export class Game {
 
       const atGate = this.laneAt(g.beat);
       let result = null;
-      if (atGate === g.deg) result = 'hit';
+      if (atGate === g.deg) result = this.wasAhead(g) ? 'ahead' : 'hit';
       else if (this.deg === g.deg && pb <= g.beat + graceBeats) result = 'late';
       else if (pb > g.beat + graceBeats) result = 'miss';
       if (!result) break; // still inside the grace window
@@ -132,11 +132,22 @@ export class Game {
     }
   }
 
+  // You were already in the lane before the piano played the chord — you
+  // knew where the progression was going. Only counts if you'd been on the
+  // previous chord's root (no parking in a lane and waiting).
+  wasAhead(g) {
+    const prev = this.song.gates[g.idx - 1];
+    if (!prev || prev.deg === g.deg) return false;
+    if (this.laneAt(prev.beat + 0.01) !== prev.deg) return false;
+    return this.laneAt(g.call - 0.02) === g.deg;
+  }
+
   record(g, result, got) {
     const s = this.stats;
     const d = s.byDeg[g.deg] || (s.byDeg[g.deg] = { hit: 0, late: 0, miss: 0 });
-    d[result]++;
+    d[result === 'ahead' ? 'hit' : result]++;
     s[result]++;
+    if (result === 'ahead') s.hit++;
     let points = 0;
     if (result === 'miss') {
       this.combo = 0;
@@ -145,11 +156,11 @@ export class Game {
       const k = g.deg + '>' + got;
       s.confusions[k] = (s.confusions[k] || 0) + 1;
     } else {
-      points = (result === 'hit' ? 100 : 50) * this.mult;
+      points = { ahead: 150, hit: 100, late: 50 }[result] * this.mult;
       this.score += points;
       this.combo++;
       this.bestCombo = Math.max(this.bestCombo, this.combo);
-      mastery.hit(g.deg, result === 'hit' ? 1 : 0.5);
+      mastery.hit(g.deg, result === 'late' ? 0.5 : 1);
       if (this.combo % 12 === 0 && this.shields < MAX_SHIELDS) {
         this.shields++;
         this.onEvent('shield', {});
@@ -165,8 +176,15 @@ export class Game {
 
   // Test driver: steers to the right lane shortly before each gate
   botSteer(pb) {
-    const g = this.song.gates.slice(this.judgeIdx).find(x => !x.free && x.beat > pb);
+    const g = this.song.gates.slice(this.judgeIdx).find(x => !x.free && x.beat > pb - 0.6);
     if (!g) return;
+    // 'react': a good ear with no foresight: moves 350 ms after the call
+    if (this.bot === 'react') {
+      const reactBeats = 0.35 / this.song.spbAt(g.call);
+      if (pb >= g.call + reactBeats && !g.botDone) { g.botDone = true; this.setDegree(g.deg); }
+      return;
+    }
+    if (g.beat <= pb) return;
     if (pb >= g.beat - 0.6 && this.deg !== g.deg && !g.botDone) {
       g.botDone = true;
       if (this.bot === 'wrong' || (this.bot === 'sloppy' && Math.random() < 0.3)) {

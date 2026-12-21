@@ -59,3 +59,25 @@ test('voicings stay in range and voice-lead smoothly', () => {
   }
   assert.ok(Object.keys(ROOTLESS).length >= 4);
 });
+
+test('later stages play each progression twice, in the same key', () => {
+  const s = new Song({ startStage: 3, rng: seeded(21) });
+  s.ensure(400);
+  const ph = s.phrases;
+  for (let i = 0; i + 1 < ph.length; i += 2) {
+    assert.ok(!ph[i].repeat && ph[i].willRepeat, `phrase ${i} is a first pass`);
+    assert.ok(ph[i + 1].repeat && ph[i + 1].name === ph[i].name && ph[i + 1].key === ph[i].key);
+  }
+});
+
+test('a progression heard for the first time is called at least two beats early', () => {
+  const s = new Song({ startStage: 4, rng: seeded(9) });
+  s.ensure(400);
+  for (const p of s.phrases) {
+    const first = p.gates.find(g => !g.free);
+    const lead = first.beat - first.call;
+    if (p.repeat) assert.equal(lead, 0.5);
+    else assert.ok(lead >= 2, `fresh progression lead ${lead}`);
+    for (const g of p.gates.filter(x => !x.free && x !== first)) assert.equal(g.beat - g.call, 0.5);
+  }
+});

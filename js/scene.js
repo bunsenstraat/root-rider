@@ -398,11 +398,12 @@ export class World {
     const tile = u.tiles[i];
     const label = u.labels[i];
     u.flash = 1;
-    if (result === 'hit' || result === 'late') {
-      tile.material.color.set(result === 'hit' ? 0x6bffb0 : 0xc8ff6b);
+    if (result === 'hit' || result === 'late' || result === 'ahead') {
+      const col = { hit: 0x6bffb0, late: 0xc8ff6b, ahead: 0xffd27a }[result];
+      tile.material.color.set(col);
       tile.material.opacity = 0.75;
       label.material.opacity = Math.max(label.material.opacity, 0.9);
-      this.burst(bikePos, result === 'hit' ? new THREE.Color(0x6bffb0) : new THREE.Color(0xc8ff6b), result === 'hit' ? 46 : 28);
+      this.burst(bikePos, new THREE.Color(col), result === 'late' ? 28 : result === 'ahead' ? 70 : 46, result === 'ahead' ? 9 : 7);
       this.burst(bikePos, this.color, 20, 5);
     } else {
       tile.material.color.set(0xffb347);

@@ -12,6 +12,10 @@
 //   rootInComp   the piano plays the root too (training wheels)
 //   gates        chords to ride before the next stage (null = endless)
 //   ramp         bpm added per phrase within the stage
+//   grace        seconds after the downbeat a late fix still counts (0.2)
+//   repeats      times each progression is played (a chorus to learn, then
+//                one to ride ahead of). The first chord of a new
+//                progression is always called at least two beats early.
 
 const S1 = ['I-IV-I-V', 'I-V-I-IV', 'I-IV-V-I', 'IV-V-I', 'IV-I-V-I'];
 const S2 = ['ii-V-I', 'ii-V', 'Turnaround (I-vi-ii-V)', 'vi-ii-V-I', 'Plagal (I-IV-I)', 'I-vi-IV-V', 'ii-V-I-vi'];
@@ -21,26 +25,26 @@ export const STAGES = [
   {
     name: 'Home Lights', blurb: 'Three lanes: home (I), away (IV), tension (V). The piano gives you a whole bar to listen.',
     lanes: [0, 5, 7], progs: S1, barsPerChord: 2, lead: 4, rootInComp: true,
-    bpm: 80, ramp: 1, gates: 10, keyEvery: 2,
+    bpm: 88, ramp: 1, gates: 8, keyEvery: 2,
   },
   {
     name: 'Two-Five Junction', blurb: 'Five lanes, and the piano drops the root: rootless voicings, like a real comper. You are the bass.',
     lanes: [0, 2, 5, 7, 9], progs: S2, barsPerChord: 2, lead: 4, rootInComp: false,
-    bpm: 86, ramp: 1, gates: 14, keyEvery: 2,
+    bpm: 88, ramp: 1, gates: 12, keyEvery: 2,
   },
   {
-    name: 'Night Shift', blurb: 'One chord per bar, called two beats early. iii joins the road.',
+    name: 'Night Shift', blurb: 'One chord per bar, called two beats early. iii joins the road. Each progression now plays twice — the second time, be in the lane before the piano plays it.',
     lanes: [0, 2, 4, 5, 7, 9], progs: S3, barsPerChord: 1, lead: 2, rootInComp: false,
-    bpm: 92, ramp: 1, gates: 16, keyEvery: 2,
+    bpm: 96, ramp: 1, gates: 16, keyEvery: 2, repeats: 2,
   },
   {
-    name: 'Pushed', blurb: 'The chord lands one beat early. Start hearing where the progression is going.',
+    name: 'Pushed', blurb: 'Called one beat early. A new progression still gets two beats; on the repeat, ride ahead of it.',
     lanes: [0, 2, 4, 5, 7, 9], progs: S3, barsPerChord: 1, lead: 1, rootInComp: false,
-    bpm: 100, ramp: 1, gates: 18, keyEvery: 2,
+    bpm: 100, ramp: 1, gates: 18, keyEvery: 2, repeats: 2,
   },
   {
-    name: 'Ahead of the Band', blurb: 'Real anticipation: half a beat. You can only make it if you know the changes. Endless, and it speeds up.',
+    name: 'Ahead of the Band', blurb: 'Half-beat anticipation, like a real comper. React and you’ll be late; know the changes and you’ll be ahead. Endless, and it speeds up.',
     lanes: [0, 2, 4, 5, 7, 9], progs: S3, barsPerChord: 1, lead: 0.5, rootInComp: false,
-    bpm: 108, ramp: 2, maxBpm: 160, gates: null, keyEvery: 2,
+    bpm: 104, ramp: 2, maxBpm: 160, gates: null, keyEvery: 2, repeats: 2, grace: 0.32,
   },
 ];

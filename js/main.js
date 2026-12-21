@@ -136,7 +136,8 @@ function onEvent(type, data) {
       if (data.home) popJudge('HOME', '#ffd27a', `key of ${KEY_NAMES[g.key]}`);
     } else {
       stageDone++;
-      if (data.result === 'hit') popJudge('ROOT!', '#6bffb0', `${g.numeral} · ${g.symbol}`);
+      if (data.result === 'ahead') popJudge('AHEAD!', '#ffd27a', `${g.numeral} · ${g.symbol}`);
+      else if (data.result === 'hit') popJudge('ROOT!', '#6bffb0', `${g.numeral} · ${g.symbol}`);
       else if (data.result === 'late') popJudge('LATE', '#c8ff6b', `${g.numeral} · ${g.symbol}`);
       else popJudge('MISS', '#ff3b5c', `it was ${g.numeral} · ${g.symbol}`);
       if (stageDone >= 3) $('hint').classList.add('hidden');
@@ -152,7 +153,9 @@ function onEvent(type, data) {
   } else if (type === 'phrase') {
     const p = data.gate.phrase;
     const el = $('sign');
-    el.innerHTML = `That was <b>${p.name}</b> in ${p.keyName}`;
+    el.innerHTML = p.willRepeat
+      ? `That was <b>${p.name}</b> — once more, ride ahead of it`
+      : `That was <b>${p.name}</b> in ${p.keyName}`;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   } else if (type === 'shield') {
     updateHud();
@@ -197,7 +200,7 @@ function showResults() {
   $('resTitle').textContent = best ? 'New best!' : 'Out of shields';
   $('resScore').textContent = game.score.toLocaleString();
   $('resLines').innerHTML = `Reached stage <b>${game.stage + 1}</b> · ${STAGES[game.stage].name}<br>`
-    + `${total} chords · ${s.hit} on the beat · ${s.late} late · ${s.miss} missed · best run ${game.bestCombo}`;
+    + `${total} chords · ${s.hit} on the root${s.ahead ? ` (${s.ahead} ahead of the band)` : ''} · ${s.late} late · ${s.miss} missed · best run ${game.bestCombo}`;
 
   const degs = Object.keys(s.byDeg).map(Number).sort((a, b) => a - b);
   let html = '<h3>Your ears, by degree</h3>';
