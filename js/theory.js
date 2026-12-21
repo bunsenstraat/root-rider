@@ -66,6 +66,19 @@ export const PROGRESSIONS = {
   'Minor ii-V to major (iiø-V-I)': [[2, 'm7b5'], [7, '7alt'], [0, 'Maj7']],
   'I-vi-iv-♭VII':                [[0, 'Maj7'], [9, 'm7'], [5, 'm7'], [10, '7']],
 
+  // Secondary dominants: the V7 of another chord in the key
+  'I-VI7-ii-V':                  [[0, 'Maj7'], [9, '7'], [2, 'm7'], [7, '7']],
+  'II7-V7-I (V of V)':           [[2, '7'], [7, '7'], [0, 'Maj7']],
+  'I-III7-vi-ii-V':              [[0, 'Maj7'], [4, '7'], [9, 'm7'], [2, 'm7'], [7, '7']],
+  'I-I7-IV-iv':                  [[0, 'Maj7'], [0, '7'], [5, 'Maj7'], [5, 'm6']],
+  'Dominant turnaround (I-VI7-II7-V7)': [[0, 'Maj7'], [9, '7'], [2, '7'], [7, '7']],
+  'Rhythm bridge (III7-VI7-II7-V7)': [[4, '7'], [9, '7'], [2, '7'], [7, '7']],
+  // Secondary ii-Vs: a ii-V into a chord other than I
+  'ii-V to ii (iii-VI7-ii-V)':   [[4, 'm7'], [9, '7'], [2, 'm7'], [7, '7']],
+  'ii-V to IV (v-I7-IV)':        [[7, 'm7'], [0, '7'], [5, 'Maj7']],
+  'ii-V to V (vi-II7-V-I)':      [[9, 'm7'], [2, '7'], [7, '7'], [0, 'Maj7']],
+  'ii-V to vi (viiø-III7-vi)':   [[11, 'm7b5'], [4, '7alt'], [9, 'm7']],
+
   // Tritone substitutes: ♭II7 for V7 (and ♭III7 for VI7)
   'ii-♭II7-I (tritone sub)':     [[2, 'm7'], [1, '7'], [0, 'Maj7']],
   'Turnaround with a sub (I-vi-ii-♭II7)': [[0, 'Maj7'], [9, 'm7'], [2, 'm7'], [1, '7']],
@@ -76,6 +89,15 @@ export const PROGRESSIONS = {
 
 // Progressions in a minor key (the rest are in major)
 export const MINOR_PROGS = new Set(['Minor ii-V-i', 'i-iv-V-i', 'iiø-V-i-iv', 'i-♭VI-iiø-V', 'i-♭VII-♭VI-V', 'i-iv-♭VII-♭III', 'iiø-V-i-♭VI']);
+
+// What a dominant chord on a degree other than V does, in a major key:
+// VI7 is V/ii, II7 is V/V, III7 is V/vi, I7 is V/IV, VII7 is V/iii.
+const SECONDARY_TARGET = { 0: 'IV', 2: 'V', 4: 'vi', 9: 'ii', 11: 'iii' };
+export function secondaryOf(degree, quality, minor = false) {
+  if (minor || !['7', '7alt'].includes(quality)) return null;
+  const t = SECONDARY_TARGET[degree];
+  return t ? `V/${t}` : null;
+}
 
 // A chord's Roman numeral: case and ø from its quality, ♭/♯ from its degree
 const ROMAN = ['I', 'II', 'II', 'III', 'III', 'IV', 'IV', 'V', 'VI', 'VI', 'VII', 'VII'];

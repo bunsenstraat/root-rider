@@ -181,6 +181,7 @@ label.vol .volVal { width: 3em; text-align: left; font-variant-numeric: tabular-
 #chordCard .cc-head { font-weight: 800; font-size: 0.95rem; }
 #chordCard .cc-head .pos { font-size: 0.75rem; padding: 0 0.4em; margin-left: 4px; border: 1px solid rgba(255,255,255,0.5); border-radius: 5px; font-weight: 700; }
 #chordCard .cc-head .ok { color: #6bffb0; } #chordCard .cc-head .bad { color: #ff3b5c; } #chordCard .cc-head .home { color: #ffd27a; }
+#chordCard .cc-head .dim { opacity: 0.6; font-weight: 600; color: #eee8ff; }
 #chordCard .cc-notes { font-size: 0.85rem; opacity: 0.85; margin: 2px 0 5px; letter-spacing: 0.04em; }
 #chordCard .cc-notes b { color: #ffd27a; }
 #chordCard .kb { width: 100%; height: 34px; display: block; }

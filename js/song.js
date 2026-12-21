@@ -12,7 +12,7 @@
 // Each key starts with a free "home" chord: the tonic, with the bass on it
 // whatever lane you're in, so you know where I is before the band moves.
 
-import { PROGRESSIONS, MINOR_PROGS, NUMERALS, planPositions, pc, chordSymbol, romanFor, keyName } from './theory.js';
+import { PROGRESSIONS, MINOR_PROGS, NUMERALS, planPositions, pc, chordSymbol, romanFor, secondaryOf, keyName } from './theory.js';
 import { STAGES } from './stages.js';
 
 // Generator state that a rewind restores (the level itself is not: that's
@@ -213,6 +213,7 @@ export class Song {
         key: this.key,
         minor,
         numeral: romanFor(c.deg, c.q),
+        func: secondaryOf(c.deg, c.q, minor),   // e.g. V/ii for A7 in C
         symbol: chordSymbol(this.key, c.deg, c.q, minor),
         laneLabels: st.lanes.map(d => (st.labels && st.labels[d]) || NUMERALS[d]),
         lanes: st.lanes,

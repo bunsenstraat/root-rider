@@ -248,6 +248,7 @@ test('new sections: minor keys, borrowed chords, tritone subs', () => {
     ['Minor Avenue', g => g.minor && (g.free ? g.quality === 'm6' : true)],
     ['Side Streets', g => !g.minor],
     ['Tritone Tunnel', g => !g.minor],
+    ['Detour Drive', g => !g.minor],
   ]) {
     const start = at(section);
     assert.ok(start > 0, section);
@@ -273,4 +274,20 @@ test('new sections: minor keys, borrowed chords, tritone subs', () => {
   assert.equal(chordSymbol(7, 3, '7'), 'B♭7');            // ♭III7 in G
   assert.equal(chordSymbol(6, 10, '7'), 'E7');            // ♭VII7 in G♭, not F♭7
   assert.equal(chordSymbol(1, 2, 'm7b5', true), 'D♯ø7');  // iiø in C♯ minor
+});
+
+test('secondary dominants: named by function, before the tritone subs', async () => {
+  const { secondaryOf } = await import('../js/theory.js');
+  assert.equal(secondaryOf(9, '7'), 'V/ii');
+  assert.equal(secondaryOf(2, '7'), 'V/V');
+  assert.equal(secondaryOf(4, '7alt'), 'V/vi');
+  assert.equal(secondaryOf(0, '7'), 'V/IV');
+  assert.equal(secondaryOf(7, '7'), null, 'V7 is just V');
+  assert.equal(secondaryOf(2, 'm7'), null);
+  assert.equal(secondaryOf(1, '7'), null, '♭II7 is a tritone sub, not a secondary');
+  const at = n => LEVELS.findIndex(l => l.section === n);
+  assert.ok(at('Detour Drive') < at('Tritone Tunnel'));
+  const s = new Song({ startStage: at('Detour Drive'), rng: seeded(3) });
+  s.ensure(500);
+  assert.ok(s.gates.some(g => g.func === 'V/ii' && g.symbol === chordSymbol(g.key, 9, '7')), 'a V/ii shows up');
 });

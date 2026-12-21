@@ -31,6 +31,8 @@ const S3 = [...S2, 'iii-vi-ii-V', 'I-iii-IV-V'];
 const M1 = ['Minor ii-V-i', 'i-iv-V-i', 'iiø-V-i-iv'];
 const M2 = [...M1, 'i-♭VI-iiø-V', 'i-♭VII-♭VI-V', 'i-iv-♭VII-♭III', 'iiø-V-i-♭VI'];
 const B1 = ['Minor plagal (I-iv-I)', 'Backdoor ii-V (iv-♭VII-I)', 'I-♭VI-♭VII-I', 'I-♭VII-IV-I', 'Minor ii-V to major (iiø-V-I)', 'I-vi-iv-♭VII', 'ii-V-I'];
+const D1 = ['I-VI7-ii-V', 'II7-V7-I (V of V)', 'I-III7-vi-ii-V', 'I-I7-IV-iv', 'Dominant turnaround (I-VI7-II7-V7)', 'Rhythm bridge (III7-VI7-II7-V7)', 'ii-V-I'];
+const D2 = [...D1, 'ii-V to ii (iii-VI7-ii-V)', 'ii-V to IV (v-I7-IV)', 'ii-V to V (vi-II7-V-I)', 'ii-V to vi (viiø-III7-vi)'];
 const T1 = ['ii-♭II7-I (tritone sub)', 'Turnaround with a sub (I-vi-ii-♭II7)', 'ii-V-I', 'ii-V-I, then subbed (ii-♭II7-I)'];
 const T2 = [...T1, 'iii-♭III7-ii-♭II7-I', 'Subbed turnaround (I-♭III7-ii-♭II7)'];
 
@@ -44,6 +46,7 @@ export const SECTIONS = {
   'Night Shift': 'iii joins too, and progressions now play twice — the second time, ride ahead of them.',
   'Minor Avenue': 'Minor keys: i, iiø, iv and an altered V — then ♭III, ♭VI and ♭VII.',
   'Side Streets': 'Borrowed chords in a major key: iv, ♭VI, ♭VII, the backdoor ii-V.',
+  'Detour Drive': 'Secondary dominants: II7 heads for V, VI7 for ii, III7 for vi. Same lanes, new pull. Then secondary ii-Vs.',
   'Tritone Tunnel': '♭II7 stands in for V7, a half step above home. Later ♭III7 for VI7.',
   'Ahead of the Band': 'The piano anticipates by a swung eighth, like a real comper. Know the changes.',
 };
@@ -77,6 +80,10 @@ add('Minor Avenue', [0, 2, 3, 5, 7, 8, 10], M2, PUSHED, [92, 100], { labels: MIN
 add('Side Streets', [0, 2, 5, 7, 8, 9, 10], B1, CALL_BAR, [84, 92, 100], { labels: BORROWED_LABELS });
 add('Side Streets', [0, 2, 5, 7, 8, 9, 10], B1, ONE_BAR, [88, 96, 104], { labels: BORROWED_LABELS, repeats: 2 });
 add('Side Streets', [0, 2, 5, 7, 8, 9, 10], B1, PUSHED, [94, 102], { labels: BORROWED_LABELS, repeats: 2 });
+add('Detour Drive', [0, 2, 4, 5, 7, 9], D1, CALL_BAR, [84, 92, 100]);
+add('Detour Drive', [0, 2, 4, 5, 7, 9, 11], D2, CALL_BAR, [88], { labels: { 11: 'viiø' } });
+add('Detour Drive', [0, 2, 4, 5, 7, 9, 11], D2, ONE_BAR, [88, 96, 104], { labels: { 11: 'viiø' }, repeats: 2 });
+add('Detour Drive', [0, 2, 4, 5, 7, 9, 11], D2, PUSHED, [96, 104], { labels: { 11: 'viiø' }, repeats: 2 });
 add('Tritone Tunnel', [0, 1, 2, 7, 9], T1, CALL_BAR, [84, 92]);
 add('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, CALL_BAR, [88]);
 add('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, ONE_BAR, [88, 96, 104], { repeats: 2 });

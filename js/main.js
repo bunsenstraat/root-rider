@@ -31,11 +31,16 @@ if (settings.unlocked !== undefined) {
 }
 // Ladder v2 added three sections before Ahead of the Band (old rungs 29+):
 // move a saved level up there along with them
-if (!settings.ladder) {
-  const AHEAD_OLD = 28, AHEAD_NEW = LEVELS.findIndex(l => l.section === 'Ahead of the Band');
-  if (settings.level >= AHEAD_OLD) settings.level += AHEAD_NEW - AHEAD_OLD;
-  if (settings.peakLevel >= AHEAD_OLD) settings.peakLevel += AHEAD_NEW - AHEAD_OLD;
-  settings.ladder = 2;
+if (!settings.ladder || settings.ladder < 3) {
+  // v1 → v2: three sections went in before Ahead of the Band (old rung 29)
+  // v2 → v3: Detour Drive (9 rungs) went in before the Tritone Tunnel (rung 47)
+  const shift = (from, by) => {
+    if (settings.level >= from) settings.level += by;
+    if (settings.peakLevel >= from) settings.peakLevel += by;
+  };
+  if (!settings.ladder) shift(28, 26);
+  shift(46, LEVELS.filter(l => l.section === 'Detour Drive').length);
+  settings.ladder = 3;
   saveSettings();
 }
 // Test hook: ?level=12 (or the old ?stage=) starts on that rung, no warm-up
@@ -321,7 +326,7 @@ function onEvent(type, data) {
       // The chord itself, big; its colour says how you did (green root,
       // gold ahead, lime late, red miss). Words only for information: on a
       // miss, what you played instead.
-      const name = `${g.numeral} · ${g.symbol} <span class="pos">${song.rootless ? 'rootless ' : ''}${g.form}</span>`;
+      const name = `${g.func || g.numeral} · ${g.symbol} <span class="pos">${song.rootless ? 'rootless ' : ''}${g.form}</span>`;
       const colour = { ahead: '#ffd27a', hit: '#6bffb0', late: '#c8ff6b', miss: '#ff3b5c' }[data.result];
       popJudge(name, colour, data.result === 'miss' ? `you played ${NUMERALS[data.got] || '—'}` : '');
       if (game.stats.hit + game.stats.late + game.stats.miss >= 3) $('hint').classList.add('hidden');
@@ -454,7 +459,8 @@ function showChordCard(g, result) {
   const upper = hasRoot ? g.notes.slice(1) : g.notes;
   const cls = result === 'free' ? 'home' : result === 'miss' ? 'bad' : 'ok';
   const pos = song.rootless ? `rootless ${g.form}` : g.form;
-  card.querySelector('.cc-head').innerHTML = `<span class="${cls}">${g.numeral}</span> · ${g.symbol} <span class="pos">${pos}</span>`;
+  const num = g.func ? `${g.func} <span class="dim">(${g.numeral}7)</span>` : g.numeral;
+  card.querySelector('.cc-head').innerHTML = `<span class="${cls}">${num}</span> · ${g.symbol} <span class="pos">${pos}</span>`;
   card.querySelector('.cc-notes').innerHTML = hasRoot
     ? `<b>${name(g.notes[0])}</b> | ${upper.map(name).join(' ')}`
     : `(${spellDegree(g.key, g.deg, g.minor, g.quality)}) ${upper.map(name).join(' ')}`;
