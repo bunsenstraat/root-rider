@@ -52,7 +52,12 @@ iPhone tip: Web Audio follows the ringer switch — if it's silent, flip it.
 
 ## Running it
 
-No build step. Serve the folder and open it:
+Play it at **https://bunsenstraat.github.io/root-rider/** (deployed by
+GitHub Actions on every push to `main`).
+
+Or locally:
+
+No build step: serve the folder and open it.
 
 ```bash
 python3 -m http.server 8080
