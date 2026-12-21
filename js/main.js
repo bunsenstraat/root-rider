@@ -230,6 +230,7 @@ async function startRide(stageIdx, { tutorial: tut = false } = {}) {
   hideScreens();
   $('hud').classList.remove('hidden');
   $('hud').classList.toggle('tutorial', tutorial);
+  $('app').classList.toggle('tutorial', tutorial);
   $('caption').classList.toggle('hidden', !tutorial);
   $('caption').innerHTML = tutorial ? 'Listen…' : '';
   updateHud();
@@ -289,11 +290,12 @@ function onEvent(type, data) {
     if (data.result === 'free') {
       if (data.home) popJudge('HOME', '#ffd27a', `key of ${KEY_NAMES[g.key]}`);
     } else {
+      // The chord itself, big; its colour says how you did (green root,
+      // gold ahead, lime late, red miss). Words only for information: on a
+      // miss, what you played instead.
       const name = `${g.numeral} · ${g.symbol} <span class="pos">${song.rootless ? 'rootless ' : ''}${g.form}</span>`;
-      if (data.result === 'ahead') popJudge('AHEAD!', '#ffd27a', name);
-      else if (data.result === 'hit') popJudge('ROOT!', '#6bffb0', name);
-      else if (data.result === 'late') popJudge('LATE', '#c8ff6b', name);
-      else popJudge('MISS', '#ff3b5c', `it was ${name}`);
+      const colour = { ahead: '#ffd27a', hit: '#6bffb0', late: '#c8ff6b', miss: '#ff3b5c' }[data.result];
+      popJudge(name, colour, data.result === 'miss' ? `you played ${NUMERALS[data.got] || '—'}` : '');
       if (game.stats.hit + game.stats.late + game.stats.miss >= 3) $('hint').classList.add('hidden');
     }
     updateHud();
@@ -434,7 +436,7 @@ function showChordCard(g, result) {
 function popJudge(text, color, sub) {
   const el = $('judge');
   el.style.color = color;
-  el.innerHTML = `${text}<small>${sub}</small>`;
+  el.innerHTML = sub ? `${text}<small>${sub}</small>` : text;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
 

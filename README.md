@@ -31,12 +31,14 @@ stakes, nothing saved to your mastery.
   still holding the old root under a chord that's just been called.
 - **Labels fade** as you master each degree (stored per degree across
   sessions) and come back when you start missing it.
-- **Misses teach.** The right lane lights amber, yours red, and the pop-up
-  names the chord (`it was ii · D-7`). After each phrase a sign names what
+- **Colour, not words.** After each gate the chord you just heard appears up
+  in the sky (`ii · D-7 [C]`), coloured by how you did: green on the root,
+  gold ahead, lime late, red missed (then it adds what you played). On a
+  miss the right lane lights amber on the road and yours red. After each phrase a sign names what
   you just played (`That was ii-V-I in E♭`).
 - **Ride ahead of the band.** From stage 3 each progression plays twice,
   like a chorus. Be in the right lane *before* the piano plays the chord
-  (having been on the previous root) and you score **AHEAD!** (150 vs 100).
+  (having been on the previous root) and you're **ahead of the band**: 150 points instead of 100, shown in gold.
   A progression you haven't heard yet is always called at least two beats
   early: you can't be expected to predict a coin flip.
 - Combo multiplier up to ×4. LATE (fixed within the grace window) keeps

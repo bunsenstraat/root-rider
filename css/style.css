@@ -39,18 +39,29 @@ button.primary {
 #form i.late { background: #c8ff6b; }
 #form i.miss { background: #ff3b5c; }
 
+/* Hit/miss pop-up: up in the sky, above the horizon and clear of the road,
+   on a dark panel so it reads against the sun; lingers ~2.5 s */
 #judge {
-  position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
-  font-weight: 900; font-size: 1.8rem; letter-spacing: 0.08em; opacity: 0; text-shadow: 0 0 16px currentColor;
+  position: absolute; left: 50%; top: 23%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
+  font-weight: 900; font-size: 2rem; letter-spacing: 0.04em; opacity: 0; text-shadow: 0 0 14px currentColor;
+  background: rgba(12,5,30,0.72); border: 1px solid rgba(255,255,255,0.14); border-radius: 16px;
+  padding: 8px 22px 10px; white-space: nowrap; box-shadow: 0 6px 30px rgba(0,0,0,0.45);
+}
+#app.tutorial #judge { top: 42%; }
+@media (min-aspect-ratio: 1/1) {
+  #judge { top: 17%; font-size: 2.4rem; padding: 10px 28px 12px; }
+  #judge small { font-size: 1.05rem; }
+  #app.tutorial #judge { top: 44%; }
 }
 #judge .pos { display: inline-block; font-size: 0.8em; padding: 0 0.4em; margin-left: 2px; border: 1px solid rgba(255,255,255,0.5); border-radius: 5px; }
-#judge small { display: block; font-size: 1rem; font-weight: 700; letter-spacing: 0.03em; color: #eee8ff; text-shadow: 0 0 10px #000; margin-top: 2px; }
-#judge.show { animation: pop 1.6s ease-out forwards; }
+#judge small { display: block; font-size: 1rem; font-weight: 700; letter-spacing: 0.06em; color: #eee8ff; text-shadow: none; margin-top: 4px; text-transform: uppercase; opacity: 0.85; }
+#judge.show { animation: pop 2.6s ease-out forwards; }
 @keyframes pop {
-  0% { opacity: 0; transform: translate(-50%, -30%) scale(0.7); }
-  12% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
-  70% { opacity: 1; transform: translate(-50%, -55%) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -65%) scale(1); }
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+  6% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  82% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
 }
 
 #banner {
@@ -187,5 +198,6 @@ label.vol .volVal { width: 3em; text-align: left; font-variant-numeric: tabular-
   #score { font-size: 1.4rem; }
   #stageName { font-size: 0.78rem; letter-spacing: 0.05em; }
   #keyName { font-size: 0.78rem; }
-  #judge { font-size: 1.5rem; }
+  #judge { font-size: 1.6rem; padding: 6px 16px 8px; }
+  #judge small { font-size: 1rem; }
 }
