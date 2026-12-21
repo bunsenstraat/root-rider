@@ -12,7 +12,7 @@
 // Each key starts with a free "home" chord: the tonic, with the bass on it
 // whatever lane you're in, so you know where I is before the band moves.
 
-import { PROGRESSIONS, NUMERALS, planPositions, planRootless, pc, chordSymbol, KEY_NAMES } from './theory.js';
+import { PROGRESSIONS, MINOR_PROGS, NUMERALS, planPositions, planRootless, pc, chordSymbol, romanFor, keyName } from './theory.js';
 import { STAGES } from './stages.js';
 
 // Generator state that a rewind restores (the level itself is not: that's
@@ -163,7 +163,9 @@ export class Song {
     }
 
     const chords = [];
-    if (keyChange) chords.push({ deg: 0, q: 'Maj7', free: true });
+    // Minor-key progressions are heard against a minor tonic (HOME is i-6)
+    const minor = MINOR_PROGS.has(progName);
+    if (keyChange) chords.push({ deg: 0, q: minor ? 'm6' : 'Maj7', free: true });
     for (const [deg, q] of PROGRESSIONS[progName]) chords.push({ deg, q, free: false });
 
     // How early the piano calls each chord. The first chord of a progression
@@ -192,7 +194,7 @@ export class Song {
 
     const L = st.barsPerChord * 4;
     const phrase = {
-      name: progName, key: this.key, keyName: KEY_NAMES[this.key], gates: [], snap,
+      name: progName, key: this.key, minor, keyName: keyName(this.key, minor), gates: [], snap,
       repeat, willRepeat: this.repeatLeft > 0,
     };
     let g = this.nextGate;
@@ -209,8 +211,10 @@ export class Song {
         beat: g, call, end: null,
         deg: c.deg, quality: c.q, free: c.free,
         key: this.key,
-        numeral: NUMERALS[c.deg],
-        symbol: chordSymbol(this.key, c.deg, c.q),
+        minor,
+        numeral: romanFor(c.deg, c.q),
+        symbol: chordSymbol(this.key, c.deg, c.q, minor),
+        laneLabels: st.lanes.map(d => (st.labels && st.labels[d]) || NUMERALS[d]),
         lanes: st.lanes,
         stage: this.stageIdx,
         stageStart: newStage && i === 0,

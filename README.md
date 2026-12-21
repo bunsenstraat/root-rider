@@ -49,7 +49,7 @@ stakes, nothing saved to your mastery.
 No game over, no shields. It's practice, not a reflex test: ride as long
 as you like and end the ride from the pause menu to see your results.
 
-Difficulty is a ladder of **36 small rungs** (`js/stages.js`), each changing
+Difficulty is a ladder of **62 small rungs** (`js/stages.js`), each changing
 one thing. Within a section the tempo climbs first, ~6 bpm at a time;
 only then does the warning get shorter or the harmony move faster, and
 when it does the tempo drops back down, the way you'd practise a hard
@@ -60,7 +60,10 @@ passage slower.
 | Home Lights | I IV V | two bars per chord with a whole bar's warning (76→100 bpm), then a chord per bar (80→98) |
 | Two-Five Junction | I ii IV V vi | ii-V-I, turnarounds… whole bar's warning (80→104), two beats' warning (88→100), a chord per bar (84→102) |
 | Night Shift | + iii | progressions play twice; a chord per bar (90→102), then one beat's warning (92→110) |
-| Ahead of the Band | same | the piano anticipates by a swung eighth, like a real comper (96→144) |
+| Minor Avenue | i iiø iv V, then + ♭III ♭VI ♭VII | minor keys (HOME is i-6, V is altered): minor ii-V-i, i-iv-V-i, then i-♭VI-iiø-V, i-♭VII-♭VI-V… |
+| Side Streets | I ii IV·iv V ♭VI vi ♭VII | borrowed chords in major: minor plagal (I-iv-I), backdoor ii-V (iv-♭VII-I), I-♭VI-♭VII-I, iiø-V7alt-I… |
+| Tritone Tunnel | I ♭II ii V vi, then + ♭III iii IV | ♭II7 for V7 (ii-♭II7-I, I-vi-ii-♭II7), then iii-♭III7-ii-♭II7-I and I-♭III7-ii-♭II7 |
+| Ahead of the Band | I ii iii IV V vi | the piano anticipates by a swung eighth, like a real comper (96→144) |
 
 **The coach** (`js/game.js`) watches your last chords at the current rung
 (the dots in the top right; a root counts 1, LATE ½, a miss 0):
@@ -82,13 +85,17 @@ only *reacts* fares on each rung: fine up to Night Shift; to stay in
   (root in the left hand; A = 1 3 5 7, B = 1 7 3 5, C = 1 5 7 3). Each
   phrase is planned as a whole: the upper voices move as little as possible,
   the position alternates when the root moves by a 4th, and ♭7ths resolve
-  down by step (vi→ii G→F, ii→V C→B, V→I F→E). `node tools/voicings.mjs`
+  down by step (vi→ii G→F, ii→V C→B, V→I F→E; in minor G7alt→Cm6
+  F→E♭). `node tools/voicings.mjs`
   prints every progression's voicings.
 - **The chord card** shows the chord just played until the next one: its
   name and position, its notes (`D | A C F`: left-hand root, then the upper
   voices) and a little keyboard with them lit, the previous chord ghosted
   underneath so you can see which voices held and which moved. Notes are
-  spelled by key and chord role (in E major vi is C♯-7: C♯ E G♯ B).
+  spelled by key and chord role (in E major vi is C♯-7: C♯ E G♯ B; an
+  altered dominant's ♯5 is written as ♭13; ♭VII7 in G♭ is E7, not F♭7).
+  Numerals follow the chord (iv vs IV, iiø, ♭II7), and minor keys are named
+  the usual way (C♯ minor). Lane labels follow the section (i, iiø, ♭VI…).
 - **Rootless hard mode** (checkbox on the title screen): the piano plays
   NoteChaser's rootless A/B voicings (A = 3 5 7 9, B = 7 9 3 5) and never
   the root — you only hear it implied, like a real bassist does. Same
@@ -101,7 +108,8 @@ only *reacts* fares on each rung: fine up to Night Shift; to stay in
 ### Controls
 
 - **Phone:** swipe left/right (one lane per swipe step), or tap a lane.
-- **Keyboard:** ← → or A D; 1–7 jumps straight to that scale degree; P / Esc pauses.
+- **Keyboard:** ← → or A D; 1–7 jumps straight to that scale step (with
+  chromatic lanes, press again to toggle, e.g. 2 = ii ↔ ♭II); P / Esc pauses.
 - **Calibrate** (title screen) once per device/headphones: tap along to clicks.
   It measures how late you actually hear audio (Bluetooth!) and shifts the
   judging and the visuals to match.
@@ -174,8 +182,8 @@ npm test
 ## Ideas for next
 
 - Sing to steer (NoteChaser's pitch worklet/worker): you're the bass, so sing the roots.
-- Minor-key world (iiø-V-i), then side streets: ♭II (tritone sub), ♭VII
-  (backdoor), secondary dominants; a Coltrane overpass where the road swings
-  to a key a major third away.
+- Secondary dominants (VI7, II7, III7); a Coltrane overpass where the road
+  swings to a key a major third away; minor and borrowed chords mixed in
+  Ahead of the Band.
 - Walking bass in 4 at higher stages.
 - Exit signs you pick by progression name.

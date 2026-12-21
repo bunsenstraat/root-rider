@@ -81,9 +81,16 @@ export class Game {
   }
 
   // 1–7 on the keyboard: jump straight to that scale degree, if it's a lane
+  // With chromatic lanes a number can mean two (2 = ii or ♭II): the first
+  // press takes the one in the key's scale, pressing again toggles.
   jumpToScaleDegree(n) {
-    const deg = SCALE_DEGREES[n - 1];
-    if (deg !== undefined && this.lanes.includes(deg)) this.setDegree(deg);
+    const options = [[0], [1, 2], [3, 4], [5, 6], [7], [8, 9], [10, 11]][n - 1];
+    if (!options) return;
+    const here = options.filter(d => this.lanes.includes(d));
+    if (!here.length) return;
+    if (here.includes(this.deg) && here.length > 1) return this.setDegree(here.find(d => d !== this.deg));
+    const scale = this.minor ? [0, 2, 3, 5, 7, 8, 10] : SCALE_DEGREES;
+    this.setDegree(here.find(d => scale.includes(d)) ?? here[0]);
   }
 
   laneAt(beat) {
@@ -101,6 +108,7 @@ export class Game {
 
     // The road's lanes are those of the chord coming up
     const upcoming = song.gates.find(g => g.beat >= pb - 0.5);
+    if (upcoming) this.minor = !!upcoming.minor;
     if (upcoming && upcoming.lanes !== this.lanes) {
       this.lanes = upcoming.lanes;
       if (!this.lanes.includes(this.deg)) this.setDegree(0, false);

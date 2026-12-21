@@ -6,7 +6,7 @@ import { Conductor } from './conductor.js';
 import { Game, mastery } from './game.js';
 import { World } from './scene.js';
 import { LEVELS, SECTIONS, describeStep } from './stages.js';
-import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions, spellChordNote, spellDegree } from './theory.js';
+import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions, spellChordNote, spellDegree, keyName } from './theory.js';
 import { TUTORIAL_STAGE, tutorialScript } from './tutorial.js';
 import { sf2Active, sf2Voice, sf2Install, sf2Uninstall, sf2Store, sf2Load, sf2Forget, sf2SelectPreset, sf2Info, SF2_PRESET_STORAGE_KEY } from './soundfont.js';
 
@@ -27,6 +27,15 @@ if (settings.unlocked !== undefined) {
   if (!settings.level) settings.level = settings.peakLevel = [0, 9, 21, 25, 28][settings.unlocked] || 0;
   delete settings.unlocked;
   delete settings.stage;
+  saveSettings();
+}
+// Ladder v2 added three sections before Ahead of the Band (old rungs 29+):
+// move a saved level up there along with them
+if (!settings.ladder) {
+  const AHEAD_OLD = 28, AHEAD_NEW = LEVELS.findIndex(l => l.section === 'Ahead of the Band');
+  if (settings.level >= AHEAD_OLD) settings.level += AHEAD_NEW - AHEAD_OLD;
+  if (settings.peakLevel >= AHEAD_OLD) settings.peakLevel += AHEAD_NEW - AHEAD_OLD;
+  settings.ladder = 2;
   saveSettings();
 }
 // Test hook: ?level=12 (or the old ?stage=) starts on that rung, no warm-up
@@ -288,7 +297,7 @@ function onEvent(type, data) {
     world.judged(g, data.result, data.got);
     showChordCard(g, data.result);
     if (data.result === 'free') {
-      if (data.home) popJudge('HOME', '#ffd27a', `key of ${KEY_NAMES[g.key]}`);
+      if (data.home) popJudge('HOME', '#ffd27a', `key of ${keyName(g.key, g.minor)}`);
     } else {
       // The chord itself, big; its colour says how you did (green root,
       // gold ahead, lime late, red miss). Words only for information: on a
@@ -363,7 +372,8 @@ function showBassNote(b) {
   const kind = b.gate.free ? 'home' : b.deg === b.gate.deg ? 'root' : early ? 'hold' : 'wrong';
   world.bassPulse(kind);
   const el = $('bassNote');
-  el.innerHTML = `your bass: <b>${spellDegree(b.gate.key, b.deg)}</b> <span>${NUMERALS[b.deg]}</span>`;
+  const lab = b.gate.laneLabels ? b.gate.laneLabels[b.gate.lanes.indexOf(b.deg)] : null;
+  el.innerHTML = `your bass: <b>${spellDegree(b.gate.key, b.deg, b.gate.minor, b.deg === b.gate.deg ? b.gate.quality : null)}</b> <span>${lab || NUMERALS[b.deg]}</span>`;
   el.className = '';
   void el.offsetWidth; // restart the fade
   el.className = 'show ' + kind;
@@ -413,14 +423,14 @@ let ccPrev = null; // notes of the chord shown before, for the ghost
 function showChordCard(g, result) {
   const card = $('chordCard');
   const hasRoot = g.notes.length > 3 && pc(g.notes[0]) === pc(g.key + g.deg) && !song.rootless;
-  const name = n => spellChordNote(g.key, g.deg, n);
+  const name = n => spellChordNote(g.key, g.deg, n, g.minor, g.quality);
   const upper = hasRoot ? g.notes.slice(1) : g.notes;
   const cls = result === 'free' ? 'home' : result === 'miss' ? 'bad' : 'ok';
   const pos = song.rootless ? `rootless ${g.form}` : g.form;
   card.querySelector('.cc-head').innerHTML = `<span class="${cls}">${g.numeral}</span> · ${g.symbol} <span class="pos">${pos}</span>`;
   card.querySelector('.cc-notes').innerHTML = hasRoot
     ? `<b>${name(g.notes[0])}</b> | ${upper.map(name).join(' ')}`
-    : `(${spellDegree(g.key, g.deg)}) ${upper.map(name).join(' ')}`;
+    : `(${spellDegree(g.key, g.deg, g.minor, g.quality)}) ${upper.map(name).join(' ')}`;
   for (const [m, el] of kbKeys) el.setAttribute('class', isBlack(m) ? 'b' : 'w');
   for (const n of ccPrev || []) { const el = kbKeys.get(n); if (el) el.classList.add('ghost'); }
   g.notes.forEach((n, i) => {
@@ -612,7 +622,7 @@ function frame(now) {
     if (up && `${up.key}:${up.stage}` !== shownKey) {
       shownKey = `${up.key}:${up.stage}`;
       world.setKey(up.key);
-      $('keyName').textContent = `Key of ${KEY_NAMES[up.key]} · ${song.stages[up.stage].bpm} bpm`;
+      $('keyName').textContent = `Key of ${keyName(up.key, up.minor)} · ${song.stages[up.stage].bpm} bpm`;
     }
   } else {
     // Attract mode: a silent ride at 96 bpm

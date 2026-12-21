@@ -5,6 +5,9 @@
 // NoteChaser's Progressions by Ear mode.
 
 export const KEY_NAMES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+// Minor keys are named the usual way: C♯ minor, not D♭ minor
+export const MINOR_KEY_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'];
+export const keyName = (key, minor = false) => (minor ? `${MINOR_KEY_NAMES[pc(key)]} minor` : KEY_NAMES[pc(key)]);
 
 // Lane labels: one numeral per degree (semitones above the key's tonic).
 // Case follows the diatonic chord on that degree in a major key.
@@ -34,7 +37,7 @@ export const PROGRESSIONS = {
   'I-IV-V-I':   [[0, 'Maj7'], [5, 'Maj7'], [7, '7'], [0, 'Maj7']],
   'IV-V-I':     [[5, 'Maj7'], [7, '7'], [0, 'Maj7']],
   'IV-I-V-I':   [[5, 'Maj7'], [0, 'Maj7'], [7, '7'], [0, 'Maj7']],
-  // Stage 2 on — the jazz staples
+  // The jazz staples
   'ii-V-I':     [[2, 'm7'], [7, '7'], [0, 'Maj7']],
   'ii-V':       [[2, 'm7'], [7, '7']],
   'Turnaround (I-vi-ii-V)': [[0, 'Maj7'], [9, 'm7'], [2, 'm7'], [7, '7']],
@@ -44,7 +47,43 @@ export const PROGRESSIONS = {
   'ii-V-I-vi':  [[2, 'm7'], [7, '7'], [0, 'Maj7'], [9, 'm7']],
   'iii-vi-ii-V': [[4, 'm7'], [9, 'm7'], [2, 'm7'], [7, '7']],
   'I-iii-IV-V': [[0, 'Maj7'], [4, 'm7'], [5, 'Maj7'], [7, '7']],
+
+  // Minor keys (the tonic is a -6, the dominant altered)
+  'Minor ii-V-i':    [[2, 'm7b5'], [7, '7alt'], [0, 'm6']],
+  'i-iv-V-i':        [[0, 'm6'], [5, 'm7'], [7, '7alt'], [0, 'm6']],
+  'iiø-V-i-iv':      [[2, 'm7b5'], [7, '7alt'], [0, 'm6'], [5, 'm7']],
+  'i-♭VI-iiø-V':     [[0, 'm6'], [8, 'Maj7'], [2, 'm7b5'], [7, '7alt']],
+  'i-♭VII-♭VI-V':    [[0, 'm7'], [10, '7'], [8, 'Maj7'], [7, '7alt']],
+  'i-iv-♭VII-♭III':  [[0, 'm7'], [5, 'm7'], [10, '7'], [3, 'Maj7']],
+  'iiø-V-i-♭VI':     [[2, 'm7b5'], [7, '7alt'], [0, 'm6'], [8, 'Maj7']],
+
+  // Borrowed from the parallel minor, in a major key
+  'Minor plagal (I-iv-I)':       [[0, 'Maj7'], [5, 'm6'], [0, 'Maj7']],
+  'Backdoor ii-V (iv-♭VII-I)':   [[5, 'm7'], [10, '7'], [0, 'Maj7']],
+  'I-♭VI-♭VII-I':                [[0, 'Maj7'], [8, 'Maj7'], [10, '7'], [0, 'Maj7']],
+  'I-♭VII-IV-I':                 [[0, 'Maj7'], [10, 'Maj7'], [5, 'Maj7'], [0, 'Maj7']],
+  'Minor ii-V to major (iiø-V-I)': [[2, 'm7b5'], [7, '7alt'], [0, 'Maj7']],
+  'I-vi-iv-♭VII':                [[0, 'Maj7'], [9, 'm7'], [5, 'm7'], [10, '7']],
+
+  // Tritone substitutes: ♭II7 for V7 (and ♭III7 for VI7)
+  'ii-♭II7-I (tritone sub)':     [[2, 'm7'], [1, '7'], [0, 'Maj7']],
+  'Turnaround with a sub (I-vi-ii-♭II7)': [[0, 'Maj7'], [9, 'm7'], [2, 'm7'], [1, '7']],
+  'iii-♭III7-ii-♭II7-I':         [[4, 'm7'], [3, '7'], [2, 'm7'], [1, '7'], [0, 'Maj7']],
+  'Subbed turnaround (I-♭III7-ii-♭II7)': [[0, 'Maj7'], [3, '7'], [2, 'm7'], [1, '7']],
+  'ii-V-I, then subbed (ii-♭II7-I)': [[2, 'm7'], [7, '7'], [0, 'Maj7'], [2, 'm7'], [1, '7'], [0, 'Maj7']],
 };
+
+// Progressions in a minor key (the rest are in major)
+export const MINOR_PROGS = new Set(['Minor ii-V-i', 'i-iv-V-i', 'iiø-V-i-iv', 'i-♭VI-iiø-V', 'i-♭VII-♭VI-V', 'i-iv-♭VII-♭III', 'iiø-V-i-♭VI']);
+
+// A chord's Roman numeral: case and ø from its quality, ♭/♯ from its degree
+const ROMAN = ['I', 'II', 'II', 'III', 'III', 'IV', 'IV', 'V', 'VI', 'VI', 'VII', 'VII'];
+const ROMAN_ACC = { 1: '♭', 3: '♭', 6: '♯', 8: '♭', 10: '♭' };
+export function romanFor(degree, quality) {
+  const minorish = ['m7', 'm6', 'm7b5'].includes(quality);
+  const r = minorish ? ROMAN[degree].toLowerCase() : ROMAN[degree];
+  return (ROMAN_ACC[degree] || '') + r + (quality === 'm7b5' ? 'ø' : '');
+}
 
 export const pc = n => ((n % 12) + 12) % 12;
 
@@ -60,29 +99,41 @@ export function spell(notePc, letter) {
   const d = pc(notePc - LETTER_PC[L] + 6) - 6;
   return Math.abs(d) <= 2 ? LETTERS[L] + ACC[d] : KEY_NAMES[pc(notePc)];
 }
-const keyLetter = key => LETTERS.indexOf(KEY_NAMES[pc(key)][0]);
-// Major-scale step of a degree (diatonic roots only; others fall back)
-const STEP = { 0: 0, 2: 1, 4: 2, 5: 3, 7: 4, 9: 5, 11: 6 };
+const keyLetter = (key, minor) => LETTERS.indexOf((minor ? MINOR_KEY_NAMES : KEY_NAMES)[pc(key)][0]);
+// Scale step (letter) of each degree: ♭II on the 2nd letter, ♭VI on the
+// 6th, ♯IV on the 4th…
+const STEP = { 0: 0, 1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 3, 7: 4, 8: 5, 9: 5, 10: 6, 11: 6 };
 // Letter offset above the root for each interval: 3rds, 5ths, 7ths, and
 // 9ths/13ths in the rootless voicings (a 6 on a -6 chord)
 const TONE_LETTER = { 0: 0, 1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6 };
 
-export function rootLetter(key, degree) {
-  return STEP[degree] === undefined ? null : keyLetter(key) + STEP[degree];
+// Letter offset for one chord tone. On an altered dominant the ♯5 is
+// written as a ♭13 (G7alt: G B E♭ F, not D♯).
+const toneLetter = (interval, quality) => (quality === '7alt' && interval === 8 ? 5 : TONE_LETTER[interval]);
+
+// The letter a chord's root is spelled on: from the key, unless that would
+// put double accidentals in the chord (♭VII7 of G♭ would be F♭7 with an
+// E𝄫) — then its plainer enharmonic name (E7) wins.
+export function rootLetter(key, degree, minor = false, quality = null) {
+  const rootPc = pc(key + degree);
+  const L = keyLetter(key, minor) + STEP[degree];
+  const tones = [0, ...(quality ? CHORD_TONES[quality] : [])];
+  const clean = letter => tones.every(iv => !/[𝄫𝄪]/.test(spell(pc(rootPc + iv), letter + toneLetter(iv, quality))));
+  if (clean(L)) return L;
+  const alt = LETTERS.indexOf(KEY_NAMES[rootPc][0]);
+  return clean(alt) ? alt : LETTERS.indexOf(MINOR_KEY_NAMES[rootPc][0]);
 }
-export function spellDegree(key, degree) {
-  const L = rootLetter(key, degree);
-  return L === null ? KEY_NAMES[pc(key + degree)] : spell(pc(key + degree), L);
+export function spellDegree(key, degree, minor = false, quality = null) {
+  return spell(pc(key + degree), rootLetter(key, degree, minor, quality));
 }
 // Name of any chord note, by its interval above the chord's root
-export function spellChordNote(key, degree, midi) {
-  const L = rootLetter(key, degree);
-  if (L === null) return KEY_NAMES[pc(midi)];
-  return spell(pc(midi), L + TONE_LETTER[pc(midi - key - degree)]);
+export function spellChordNote(key, degree, midi, minor = false, quality = null) {
+  const iv = pc(midi - key - degree);
+  return spell(pc(midi), rootLetter(key, degree, minor, quality) + toneLetter(iv, quality));
 }
 
-export function chordSymbol(keyRoot, degree, quality) {
-  return spellDegree(keyRoot, degree) + QUALITY_SUFFIX[quality];
+export function chordSymbol(keyRoot, degree, quality, minor = false) {
+  return spellDegree(keyRoot, degree, minor, quality) + QUALITY_SUFFIX[quality];
 }
 
 // Bass note for a degree: always in the octave C2–B2 (MIDI 36–47).
@@ -149,7 +200,7 @@ function stepCost(prev, prevChord, next, nextChord) {
       const t7 = pc(prevChord.pc + t7iv);
       const i = prev.upper.findIndex(n => pc(n) === t7);
       const d = next.upper[i] - prev.upper[i];
-      if (d !== -1 && d !== -2) cost += 8;
+      if (d !== -1 && d !== -2) cost += 10;
     }
     if (prev.form === next.form) cost = Infinity;
   }

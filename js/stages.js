@@ -28,11 +28,23 @@
 const S1 = ['I-IV-I-V', 'I-V-I-IV', 'I-IV-V-I', 'IV-V-I', 'IV-I-V-I'];
 const S2 = ['ii-V-I', 'ii-V', 'Turnaround (I-vi-ii-V)', 'vi-ii-V-I', 'Plagal (I-IV-I)', 'I-vi-IV-V', 'ii-V-I-vi'];
 const S3 = [...S2, 'iii-vi-ii-V', 'I-iii-IV-V'];
+const M1 = ['Minor ii-V-i', 'i-iv-V-i', 'iiø-V-i-iv'];
+const M2 = [...M1, 'i-♭VI-iiø-V', 'i-♭VII-♭VI-V', 'i-iv-♭VII-♭III', 'iiø-V-i-♭VI'];
+const B1 = ['Minor plagal (I-iv-I)', 'Backdoor ii-V (iv-♭VII-I)', 'I-♭VI-♭VII-I', 'I-♭VII-IV-I', 'Minor ii-V to major (iiø-V-I)', 'I-vi-iv-♭VII', 'ii-V-I'];
+const T1 = ['ii-♭II7-I (tritone sub)', 'Turnaround with a sub (I-vi-ii-♭II7)', 'ii-V-I', 'ii-V-I, then subbed (ii-♭II7-I)'];
+const T2 = [...T1, 'iii-♭III7-ii-♭II7-I', 'Subbed turnaround (I-♭III7-ii-♭II7)'];
+
+// Lane labels where a section's chords differ from the major-key default
+const MINOR_LABELS = { 0: 'i', 2: 'iiø', 3: '♭III', 5: 'iv', 7: 'V', 8: '♭VI', 10: '♭VII' };
+const BORROWED_LABELS = { 5: 'IV·iv' };
 
 export const SECTIONS = {
   'Home Lights': 'Three lanes: home (I), away (IV), tension (V).',
   'Two-Five Junction': 'ii and vi join the road: ii-V-I, turnarounds and friends.',
   'Night Shift': 'iii joins too, and progressions now play twice — the second time, ride ahead of them.',
+  'Minor Avenue': 'Minor keys: i, iiø, iv and an altered V — then ♭III, ♭VI and ♭VII.',
+  'Side Streets': 'Borrowed chords in a major key: iv, ♭VI, ♭VII, the backdoor ii-V.',
+  'Tritone Tunnel': '♭II7 stands in for V7, a half step above home. Later ♭III7 for VI7.',
   'Ahead of the Band': 'The piano anticipates by a swung eighth, like a real comper. Know the changes.',
 };
 
@@ -58,6 +70,17 @@ add('Two-Five Junction', [0, 2, 5, 7, 9], S2, TWO_BAR_HALF, [88, 94, 100]);
 add('Two-Five Junction', [0, 2, 5, 7, 9], S2, ONE_BAR, [84, 90, 96, 102]);
 add('Night Shift', [0, 2, 4, 5, 7, 9], S3, ONE_BAR, [90, 96, 102], { repeats: 2 });
 add('Night Shift', [0, 2, 4, 5, 7, 9], S3, PUSHED, [92, 98, 104, 110], { repeats: 2 });
+add('Minor Avenue', [0, 2, 5, 7], M1, CALL_BAR, [80, 88, 96], { labels: MINOR_LABELS });
+add('Minor Avenue', [0, 2, 3, 5, 7, 8, 10], M2, CALL_BAR, [84, 92], { labels: MINOR_LABELS });
+add('Minor Avenue', [0, 2, 3, 5, 7, 8, 10], M2, ONE_BAR, [86, 94, 102], { labels: MINOR_LABELS, repeats: 2 });
+add('Minor Avenue', [0, 2, 3, 5, 7, 8, 10], M2, PUSHED, [92, 100], { labels: MINOR_LABELS, repeats: 2 });
+add('Side Streets', [0, 2, 5, 7, 8, 9, 10], B1, CALL_BAR, [84, 92, 100], { labels: BORROWED_LABELS });
+add('Side Streets', [0, 2, 5, 7, 8, 9, 10], B1, ONE_BAR, [88, 96, 104], { labels: BORROWED_LABELS, repeats: 2 });
+add('Side Streets', [0, 2, 5, 7, 8, 9, 10], B1, PUSHED, [94, 102], { labels: BORROWED_LABELS, repeats: 2 });
+add('Tritone Tunnel', [0, 1, 2, 7, 9], T1, CALL_BAR, [84, 92]);
+add('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, CALL_BAR, [88]);
+add('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, ONE_BAR, [88, 96, 104], { repeats: 2 });
+add('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, PUSHED, [96, 104], { repeats: 2 });
 add('Ahead of the Band', [0, 2, 4, 5, 7, 9], S3, ANTICIPATED, [96, 102, 108, 114, 120, 128, 136, 144], { repeats: 2, grace: 0.32 });
 
 export const LEVELS = rungs;
@@ -72,6 +95,11 @@ export function describeStep(from, to) {
   if (!a) return `${b.section} · ${b.bpm} bpm`;
   if (a.section !== b.section) {
     return up ? `${b.section}: ${SECTIONS[b.section]} Tempo back to ${b.bpm}.` : `Back to ${b.section} for a bit · ${b.bpm} bpm`;
+  }
+  if (a.lanes.join() !== b.lanes.join()) {
+    const label = d => (b.labels && b.labels[d]) || ['I', '♭II', 'ii', '♭III', 'iii', 'IV', '♯IV', 'V', '♭VI', 'vi', '♭VII', 'vii'][d];
+    const added = b.lanes.filter(d => !a.lanes.includes(d)).map(label);
+    return up ? `New lanes: ${added.join(', ')} — more progressions. Tempo ${b.bpm}.` : `Fewer lanes for a bit · ${b.bpm} bpm`;
   }
   if (a.barsPerChord !== b.barsPerChord) {
     return up ? `One chord per bar now — tempo eased back to ${b.bpm}.` : `Two bars per chord again · ${b.bpm} bpm`;

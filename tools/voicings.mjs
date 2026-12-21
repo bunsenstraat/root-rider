@@ -1,9 +1,10 @@
 // Print the planned A/B/C voicings for every progression (in C), with total
 // upper-voice motion and any ♭7th that fails to resolve down by step.
 //   node tools/voicings.mjs
-import { planPositions, PROGRESSIONS, KEY_NAMES, CHORD_TONES, pc } from '../js/theory.js';
+import { planPositions, PROGRESSIONS, MINOR_PROGS, CHORD_TONES, pc, spellChordNote, romanFor } from '../js/theory.js';
 
-const nm = n => KEY_NAMES[n % 12] + (Math.floor(n / 12) - 1);
+// Octave of a spelled note (C♭4 is the B below C4's neighbour, B♯3 is C4)
+const oct = (n, name) => Math.floor(n / 12) - 1 + (name.startsWith('C♭') ? 1 : name.startsWith('B♯') ? -1 : 0);
 let bad = 0;
 for (const name of Object.keys(PROGRESSIONS)) {
   const ch = PROGRESSIONS[name].map(([d, q]) => ({ pc: d, quality: q }));
@@ -16,9 +17,11 @@ for (const name of Object.keys(PROGRESSIONS)) {
       const t7 = pc(ch[i - 1].pc + 10);
       const k = v[i - 1].upper.findIndex(n => pc(n) === t7);
       const d = v[i].upper[k] - v[i - 1].upper[k];
-      if (d !== -1 && d !== -2) { notes.push(`♭7 ${nm(v[i - 1].upper[k])}→${nm(v[i].upper[k])}`); bad++; }
+      if (d !== -1 && d !== -2) { notes.push(`♭7 unresolved (${d > 0 ? '+' : ''}${d})`); bad++; }
     }
   }
-  console.log(name.padEnd(24), v.map(x => `${x.form} ${nm(x.root)}|${x.upper.map(nm).join(' ')}`).join(' → '), ` motion ${m}`, notes.join(' '));
+  const minor = MINOR_PROGS.has(name);
+  const nm = (n, i) => { const s = spellChordNote(0, PROGRESSIONS[name][i][0], n, minor, PROGRESSIONS[name][i][1]); return s + oct(n, s); };
+  console.log((name + (minor ? ' (C minor)' : '')).padEnd(40), v.map((x, i) => `${romanFor(...PROGRESSIONS[name][i])} ${x.form} ${nm(x.root, i)}|${x.upper.map(n => nm(n, i)).join(' ')}`).join(' → '), ` motion ${m}`, notes.join(' '));
 }
 console.log(`\nunresolved ♭7ths: ${bad}`);

@@ -345,7 +345,7 @@ export class World {
   makeGateVisual() {
     const g = new THREE.Group();
     const tiles = [], labels = [];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 12; i++) { // up to a fully chromatic road
       const tm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending });
       const tile = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.84, D * 0.42), tm);
       tile.rotation.x = -Math.PI / 2;
@@ -408,7 +408,7 @@ export class World {
         lm.opacity = home ? 1 : 0.35;
         if (home) { t.material.color.set(0xffd27a); t.material.opacity = 0.35; }
       } else {
-        lm.map = this.texture(NUMERALS[deg]);
+        lm.map = this.texture(gate.laneLabels ? gate.laneLabels[i] : NUMERALS[deg]);
         lm.opacity = opacityOf(deg);
       }
       lm.needsUpdate = true;
@@ -528,13 +528,17 @@ export class World {
     this.camera.fov = vfov;
     const halfNeeded = this.roadHalf + 1.0;
     const tanH = Math.tan(THREE.MathUtils.degToRad(vfov / 2)) * aspect;
-    const want = Math.min(30, Math.max(8.5, halfNeeded / tanH * 0.92));
+    const want = Math.min(44, Math.max(8.5, halfNeeded / tanH));
     this.camDist += (want - this.camDist) * (1 - Math.exp(-dt * 3));
     const d = this.camDist;
     this.shake *= Math.exp(-dt * 6);
     const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake;
-    this.camera.position.set(this.bikeX * 0.35 + sx, 2.6 + d * 0.36 + sy, z + d);
-    this.camera.lookAt(this.bikeX * 0.35, 0.4, z - 12 - d * 0.4);
+    // Follow the bike sideways a little — less on wide roads, so the far
+    // lanes stay on screen
+    const follow = n > 6 ? 0.1 : n > 5 ? 0.22 : 0.35;
+    this.camX = (this.camX ?? 0) + (this.bikeX * follow - (this.camX ?? 0)) * (1 - Math.exp(-dt * 6));
+    this.camera.position.set(this.camX + sx, 2.6 + d * 0.36 + sy, z + d);
+    this.camera.lookAt(this.camX, 0.4, z - 12 - d * 0.4);
     this.camera.updateProjectionMatrix();
 
     this.road.position.set(0, 0, z - 150);

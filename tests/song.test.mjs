@@ -148,6 +148,7 @@ test('the ladder: small steps, one thing at a time', () => {
   for (let i = 1; i < LEVELS.length; i++) {
     const a = LEVELS[i - 1], b = LEVELS[i];
     const changed = ['barsPerChord', 'lead', 'section'].filter(k => a[k] !== b[k]);
+    if (a.lanes.join() !== b.lanes.join()) changed.push('lanes');
     if (!changed.length) assert.ok(b.bpm > a.bpm && b.bpm - a.bpm <= 8, `rung ${i}: tempo step ${a.bpm}→${b.bpm}`);
     else assert.ok(b.bpm <= a.bpm, `rung ${i}: harder structure comes with the tempo eased back (${a.bpm}→${b.bpm})`);
     assert.ok(describeStep(i - 1, i).length > 5 && describeStep(i, i - 1).length > 5);
@@ -245,4 +246,37 @@ test('notes are spelled by key and chord role', () => {
       assert.ok(!name.includes('𝄫') && !name.includes('𝄪'), `${name}: no double accidentals on roots`);
     }
   }
+});
+
+test('new sections: minor keys, borrowed chords, tritone subs', () => {
+  const at = name => LEVELS.findIndex(l => l.section === name);
+  for (const [section, check] of [
+    ['Minor Avenue', g => g.minor && (g.free ? g.quality === 'm6' : true)],
+    ['Side Streets', g => !g.minor],
+    ['Tritone Tunnel', g => !g.minor],
+  ]) {
+    const start = at(section);
+    assert.ok(start > 0, section);
+    for (let r = start; LEVELS[r] && LEVELS[r].section === section; r++) {
+      const s = new Song({ startStage: r, rng: seeded(90 + r) });
+      s.ensure(200);
+      for (const g of s.gates) {
+        assert.ok(g.lanes.includes(g.deg), `${section} rung ${r}: ${g.numeral} has a lane`);
+        assert.ok(check(g), `${section}: ${g.symbol}`);
+        assert.equal(g.laneLabels.length, g.lanes.length);
+      }
+    }
+  }
+  // Numerals and names
+  const s = new Song({ startStage: at('Minor Avenue'), rng: seeded(5) });
+  s.ensure(100);
+  assert.equal(s.gates[0].numeral, 'i');
+  assert.ok(/ minor$/.test(s.phrases[0].keyName));
+  const t = new Song({ startStage: at('Tritone Tunnel'), rng: seeded(8) });
+  t.ensure(400);
+  assert.ok(t.gates.some(g => g.numeral === '♭II' && g.quality === '7'), 'a ♭II7 appears');
+  assert.equal(chordSymbol(0, 1, '7'), 'D♭7');
+  assert.equal(chordSymbol(7, 3, '7'), 'B♭7');            // ♭III7 in G
+  assert.equal(chordSymbol(6, 10, '7'), 'E7');            // ♭VII7 in G♭, not F♭7
+  assert.equal(chordSymbol(1, 2, 'm7b5', true), 'D♯ø7');  // iiø in C♯ minor
 });
