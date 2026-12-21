@@ -100,11 +100,11 @@ only *reacts* fares on each rung: fine up to Night Shift; to stay in
   altered dominant's ♯5 is written as ♭13; ♭VII7 in G♭ is E7, not F♭7).
   Numerals follow the chord (iv vs IV, iiø, ♭II7), and minor keys are named
   the usual way (C♯ minor). Lane labels follow the section (i, iiø, ♭VI…).
-- **Rootless hard mode** (checkbox on the title screen): the piano plays
-  NoteChaser's rootless A/B voicings (A = 3 5 7 9, B = 7 9 3 5) and never
-  the root — you only hear it implied, like a real bassist does. Same
-  voice-leading rules (ii-V-I comes out Dm9 B → G13 A → Cmaj9 B). Points
-  ×1.5. The first ride always uses positions.
+- **Rootless hard mode** (checkbox on the title screen): the same A/B/C
+  position voicings, minus the left-hand root — the piano plays only the
+  upper 3-5-7, so the root is implied and you supply it, like a real
+  bassist. No 9ths or 13ths (those are a later lesson). Points ×1.5. The
+  first ride always plays the root.
 - **Your own SoundFont.** *Load .sf2…* on the title screen. Parsed in the
   browser, never uploaded, kept in this browser — shared with NoteChaser,
   which lives on the same site, so a piano loaded in either app is in both.

@@ -12,7 +12,7 @@
 // Each key starts with a free "home" chord: the tonic, with the bass on it
 // whatever lane you're in, so you know where I is before the band moves.
 
-import { PROGRESSIONS, MINOR_PROGS, NUMERALS, planPositions, planRootless, pc, chordSymbol, romanFor, keyName } from './theory.js';
+import { PROGRESSIONS, MINOR_PROGS, NUMERALS, planPositions, pc, chordSymbol, romanFor, keyName } from './theory.js';
 import { STAGES } from './stages.js';
 
 // Generator state that a rewind restores (the level itself is not: that's
@@ -23,7 +23,7 @@ const SNAP_FIELDS = ['stageGates', 'stagePhrases', 'key', 'phrasesInKey', 'nextG
 export class Song {
   // script: optional fixed phrases to play first (the tutorial); each is
   // { prog, home, key, mode | modes[], captions[], end }
-  // rootless: hard mode — the piano plays rootless voicings and the root is
+  // rootless: hard mode — the piano leaves out the left-hand root, so it's
   // only implied (you supply it)
   constructor({ startStage = 0, rng = Math.random, stages = STAGES, script = null, rootless = false } = {}) {
     this.rng = rng;
@@ -186,10 +186,10 @@ export class Song {
     const firstCall = this.nextGate - leads[0];
     this.setTempo(Math.floor(firstCall / 4) * 4, bpm);
 
-    // The piano voice-leads the whole phrase: A/B/C positions, or rootless
-    // A/B voicings in hard mode
+    // The piano voice-leads the whole phrase in A/B/C positions (in hard
+    // mode without the left-hand root)
     const chordList = chords.map(c => ({ pc: pc(this.key + c.deg), quality: c.q }));
-    const voicings = (this.rootless ? planRootless : planPositions)(chordList, this.prevVoicing);
+    const voicings = planPositions(chordList, this.prevVoicing);
     this.prevVoicing = { v: voicings[voicings.length - 1], chord: chordList[chordList.length - 1] };
 
     const L = st.barsPerChord * 4;
@@ -205,7 +205,7 @@ export class Song {
       }
       const call = g - leads[i];
       const v = voicings[i];
-      const notes = st.rootInComp && v.root != null ? [v.root, ...v.upper] : v.upper.slice();
+      const notes = st.rootInComp && !this.rootless ? [v.root, ...v.upper] : v.upper.slice();
       const gate = {
         idx: this.gates.length,
         beat: g, call, end: null,

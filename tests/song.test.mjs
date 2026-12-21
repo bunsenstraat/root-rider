@@ -40,25 +40,19 @@ test('comp and bass events are time-ordered and never overlap a chord change', (
 
 
 
-test('rootless hard mode: no root, in range, smooth, ii-V-I guide tones resolve', () => {
-  for (let key = 0; key < 12; key++) {
-    const ch = PROGRESSIONS['ii-V-I'].map(([d, q]) => ({ pc: pc(key + d), quality: q }));
-    const v = planRootless(ch);
-    v.forEach((x, i) => {
-      assert.equal(x.upper.length, 4);
-      assert.ok(x.upper[0] >= 50 && x.upper[3] <= 79);
-      assert.ok(!x.upper.some(n => pc(n) === ch[i].pc), 'no root in the piano');
-      if (i) {
-        assert.notEqual(x.form, v[i - 1].form, 'alternate on a 4th');
-        const moved = x.upper.reduce((s, n, k) => s + Math.abs(n - v[i - 1].upper[k]), 0);
-        assert.ok(moved <= 12, `smooth: moved ${moved}`);
-        const k = v[i - 1].upper.findIndex(n => pc(n) === pc(ch[i - 1].pc + 10));
-        const d = x.upper[k] - v[i - 1].upper[k];
-        assert.ok(d === -1 || d === -2, `key ${key}: ♭7 resolves down (${d})`);
-      }
+test('rootless hard mode: the A/B/C upper voices, without the root', () => {
+  for (const [name, prog] of Object.entries(PROGRESSIONS)) for (let key = 0; key < 12; key++) {
+    const ch = prog.map(([d, q]) => ({ pc: pc(key + d), quality: q }));
+    const withRoot = planPositions(ch), rootless = planRootless(ch);
+    rootless.forEach((x, i) => {
+      assert.equal(x.root, null);
+      assert.deepEqual(x.upper, withRoot[i].upper, `${name}: same upper voices as normal mode`);
+      assert.ok(!x.upper.some(n => pc(n) === ch[i].pc), `${name}: no root`);
+      // 3rd, 5th and 7th (or 6th) only — no 9ths or 13ths
+      const tones = new Set(CHORD_TONES[ch[i].quality].map(t => pc(t)));
+      assert.ok(x.upper.every(n => tones.has(pc(n - ch[i].pc))), `${name}: chord tones only`);
     });
   }
-  assert.ok(Object.keys(ROOTLESS).length >= 4);
 });
 
 test('later stages play each progression twice, in the same key', () => {
@@ -135,7 +129,7 @@ test('hard mode: the piano never plays the root', () => {
     const s = new Song({ startStage: st, rng: seeded(50 + st), rootless: true });
     s.ensure(300);
     for (const g of s.gates) {
-      assert.equal(g.notes.length, 4);
+      assert.equal(g.notes.length, 3);
       assert.ok(!g.notes.some(n => pc(n) === pc(g.key + g.deg)), `stage ${st}: ${g.symbol} has no root`);
     }
   }

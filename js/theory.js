@@ -16,8 +16,9 @@ export const NUMERALS = ['I', '♭II', 'ii', '♭III', 'iii', 'IV', '♯IV', 'V'
 // The major scale, for the 1–7 keyboard shortcuts.
 export const SCALE_DEGREES = [0, 2, 4, 5, 7, 9, 11];
 
-// Rootless left-hand voicings (A and B forms), intervals above the root.
-// Same table as NoteChaser's naming drills (Maj7 A is 3 5 7 9).
+// Rootless voicings with extensions (A = 3 5 7 9, B = 7 9 3 5), as in
+// NoteChaser's naming drills. Not used by the game yet: kept for a later
+// extended-chords mode. (Hard mode uses the A/B/C positions without root.)
 export const ROOTLESS = {
   m7:   { A: [3, 7, 10, 14], B: [10, 14, 15, 19] },
   '7':  { A: [4, 9, 10, 14], B: [10, 14, 16, 21] },
@@ -236,19 +237,9 @@ function plan(chords, prev, candidatesOf, middle) {
 export const planPositions = (chords, prev = null) => plan(chords, prev, positionCandidates, 62);
 
 // ── ROOTLESS (hard mode) ──
-// The piano leaves the root to the bass — to you — like a real comper:
-// NoteChaser's rootless A/B voicings (A = 3 5 7 9, B = 7 9 3 5), between D3
-// and G5, planned with the same rules as the positions.
-function rootlessCandidates(rootPc, quality) {
-  const out = [];
-  for (const form of ['A', 'B']) {
-    const iv = ROOTLESS[quality][form];
-    for (let r = rootPc; r <= 79; r += 12) {
-      const upper = iv.map(x => r + x);
-      if (upper[0] >= 50 && upper[upper.length - 1] <= 79) out.push({ form, root: null, upper });
-    }
-  }
-  return out;
-}
-
-export const planRootless = (chords, prev = null) => plan(chords, prev, rootlessCandidates, 64);
+// The same A/B/C position voicings as normal play, minus the left-hand
+// root: the piano plays the three upper voices (3-5-7 in some order) and
+// the root is only implied — you supply it. No 9ths or 13ths yet: those
+// colour tones are their own lesson.
+export const planRootless = (chords, prev = null) =>
+  planPositions(chords, prev).map(v => ({ ...v, root: null }));
