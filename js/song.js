@@ -12,14 +12,17 @@
 // Each key starts with a free "home" chord: the tonic, with the bass on it
 // whatever lane you're in, so you know where I is before the band moves.
 
-import { PROGRESSIONS, NUMERALS, planPositions, pc, chordSymbol, KEY_NAMES } from './theory.js';
+import { PROGRESSIONS, NUMERALS, planPositions, planRootless, pc, chordSymbol, KEY_NAMES } from './theory.js';
 import { STAGES } from './stages.js';
 
 export class Song {
   // script: optional fixed phrases to play first (the tutorial); each is
   // { prog, home, key, mode | modes[], captions[], end }
-  constructor({ startStage = 0, rng = Math.random, stages = STAGES, script = null } = {}) {
+  // rootless: hard mode — the piano plays rootless voicings and the root is
+  // only implied (you supply it)
+  constructor({ startStage = 0, rng = Math.random, stages = STAGES, script = null, rootless = false } = {}) {
     this.rng = rng;
+    this.rootless = rootless;
     this.script = script;
     this.scriptIdx = 0;
     this.stages = stages;
@@ -129,9 +132,10 @@ export class Song {
     const firstCall = this.nextGate - leads[0];
     this.setTempo(Math.floor(firstCall / 4) * 4, bpm);
 
-    // The piano voice-leads the whole phrase in A/B/C positions
+    // The piano voice-leads the whole phrase: A/B/C positions, or rootless
+    // A/B voicings in hard mode
     const chordList = chords.map(c => ({ pc: pc(this.key + c.deg), quality: c.q }));
-    const voicings = planPositions(chordList, this.prevVoicing);
+    const voicings = (this.rootless ? planRootless : planPositions)(chordList, this.prevVoicing);
     this.prevVoicing = { v: voicings[voicings.length - 1], chord: chordList[chordList.length - 1] };
 
     const L = st.barsPerChord * 4;
@@ -147,7 +151,7 @@ export class Song {
       }
       const call = g - leads[i];
       const v = voicings[i];
-      const notes = st.rootInComp ? [v.root, ...v.upper] : v.upper.slice();
+      const notes = st.rootInComp && v.root != null ? [v.root, ...v.upper] : v.upper.slice();
       const gate = {
         idx: this.gates.length,
         beat: g, call, end: null,

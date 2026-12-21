@@ -110,6 +110,10 @@ h2 { font-size: 1.8rem; font-weight: 900; letter-spacing: 0.05em; }
 #sf2Note { flex-basis: 100%; }
 #sf2Note.warn { color: #ffb347; opacity: 1; }
 
+label.hard { display: flex; gap: 8px; align-items: flex-start; text-align: left; font-size: 0.85rem; line-height: 1.35; max-width: 26em; opacity: 0.92; cursor: pointer; }
+label.hard input { margin-top: 3px; accent-color: #ff4fa3; width: 16px; height: 16px; flex: none; }
+label.hard b { color: #ffb3dc; }
+
 label.vol { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; opacity: 0.9; }
 label.vol input { width: 150px; accent-color: #ff4fa3; }
 label.vol .volVal { width: 3em; text-align: left; font-variant-numeric: tabular-nums; }

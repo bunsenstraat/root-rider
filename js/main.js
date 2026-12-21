@@ -152,6 +152,10 @@ $('sf2RemoveBtn').onclick = async () => {
   }
 })();
 
+// Hard mode: rootless piano
+$('rootlessToggle').checked = !!settings.rootless;
+$('rootlessToggle').onchange = () => { settings.rootless = $('rootlessToggle').checked; saveSettings(); };
+
 $('howBtn').onclick = () => $('how').classList.toggle('hidden');
 // First time: Ride starts the guided first ride
 $('playBtn').onclick = () => (settings.tutorialDone ? startRide(settings.stage) : startTutorial());
@@ -202,9 +206,9 @@ async function startRide(stageIdx, { tutorial: tut = false } = {}) {
   tutChords = script.reduce((n, p) => n + PROGRESSIONS[p.prog].length, 0);
   song = tutorial
     ? new Song({ stages: [TUTORIAL_STAGE], script })
-    : new Song({ startStage: stageIdx });
+    : new Song({ startStage: stageIdx, rootless: !!settings.rootless });
   conductor = new Conductor(song, { getDegree: () => game.deg, calib: settings.calib });
-  game = new Game({ song, conductor, bot: BOT, practice: tutorial, onEvent });
+  game = new Game({ song, conductor, bot: BOT, practice: tutorial, scoreMult: !tutorial && settings.rootless ? 1.5 : 1, onEvent });
   song.ensure(16);
   stageDone = 0;
   shownKey = null;
@@ -262,7 +266,7 @@ function onEvent(type, data) {
       if (data.home) popJudge('HOME', '#ffd27a', `key of ${KEY_NAMES[g.key]}`);
     } else {
       stageDone++;
-      const name = `${g.numeral} · ${g.symbol} <span class="pos">${g.form}</span>`;
+      const name = `${g.numeral} · ${g.symbol} <span class="pos">${song.rootless ? 'rootless ' : ''}${g.form}</span>`;
       if (data.result === 'ahead') popJudge('AHEAD!', '#ffd27a', name);
       else if (data.result === 'hit') popJudge('ROOT!', '#6bffb0', name);
       else if (data.result === 'late') popJudge('LATE', '#c8ff6b', name);
@@ -348,7 +352,7 @@ function showBanner(big, sub) {
 }
 
 function setStageHud(i) {
-  $('stageName').textContent = tutorial ? 'First ride' : `${i + 1} · ${STAGES[i].name}`;
+  $('stageName').textContent = tutorial ? 'First ride' : `${i + 1} · ${STAGES[i].name}${song && song.rootless ? ' · rootless' : ''}`;
 }
 
 function updateHud() {

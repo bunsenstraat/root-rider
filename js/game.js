@@ -28,8 +28,10 @@ export const mastery = {
 
 export class Game {
   // practice: no shields lost, no mastery recorded (the tutorial)
-  constructor({ song, conductor, bot = null, practice = false, onEvent = () => {} }) {
+  // scoreMult: hard mode pays more
+  constructor({ song, conductor, bot = null, practice = false, scoreMult = 1, onEvent = () => {} }) {
     this.song = song;
+    this.scoreMult = scoreMult;
     this.practice = practice;
     this.locked = false; // the tutorial is driving
     this.conductor = conductor;
@@ -171,7 +173,7 @@ export class Game {
       const k = g.deg + '>' + got;
       s.confusions[k] = (s.confusions[k] || 0) + 1;
     } else {
-      points = { ahead: 150, hit: 100, late: 50 }[result] * this.mult;
+      points = Math.round({ ahead: 150, hit: 100, late: 50 }[result] * this.mult * this.scoreMult);
       this.score += points;
       this.combo++;
       this.bestCombo = Math.max(this.bestCombo, this.combo);

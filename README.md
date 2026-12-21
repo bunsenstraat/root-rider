@@ -62,6 +62,11 @@ shields, nothing saved to your mastery.
   down by step (vi→ii G→F, ii→V C→B, V→I F→E). `node tools/voicings.mjs`
   prints every progression's voicings. The pop-up after each chord shows its
   position.
+- **Rootless hard mode** (checkbox on the title screen): the piano plays
+  NoteChaser's rootless A/B voicings (A = 3 5 7 9, B = 7 9 3 5) and never
+  the root — you only hear it implied, like a real bassist does. Same
+  voice-leading rules (ii-V-I comes out Dm9 B → G13 A → Cmaj9 B). Points
+  ×1.5. The first ride always uses positions.
 - **Your own SoundFont.** *Load .sf2…* on the title screen. Parsed in the
   browser, never uploaded, kept in this browser — shared with NoteChaser,
   which lives on the same site, so a piano loaded in either app is in both.
@@ -145,5 +150,5 @@ npm test
 - Minor-key world (iiø-V-i), then side streets: ♭II (tritone sub), ♭VII
   (backdoor), secondary dominants; a Coltrane overpass where the road swings
   to a key a major third away.
-- Walking bass in 4 at higher stages; a rootless-piano hard mode.
+- Walking bass in 4 at higher stages.
 - Exit signs you pick by progression name.

@@ -124,14 +124,14 @@ function stepCost(prev, prevChord, next, nextChord) {
 }
 
 // Plan a whole run of chords at once (a small dynamic programme over every
-// placement of every position), so the progression is voice-led as a whole.
-// `prev` is the voicing just before the run, so phrases join smoothly.
-// chords: [{ pc, quality }]; returns [{ form, root, upper }].
-export function planPositions(chords, prev = null) {
-  const stages = chords.map(c => positionCandidates(c.pc, c.quality));
+// placement of every form), so the progression is voice-led as a whole.
+// `prev` ({ v, chord }) is the voicing just before the run, so phrases join
+// smoothly. Same rules for both voicing systems (see stepCost).
+function plan(chords, prev, candidatesOf, middle) {
+  const stages = chords.map(c => candidatesOf(c.pc, c.quality));
   let layer = stages[0].map(c => ({
     c,
-    cost: prev ? stepCost(prev.v, prev.chord, c, chords[0]) : Math.abs(centre(c.upper) - 62) * 0.5,
+    cost: prev ? stepCost(prev.v, prev.chord, c, chords[0]) : Math.abs(centre(c.upper) - middle) * 0.5,
     path: [c],
   }));
   for (let i = 1; i < stages.length; i++) {
@@ -139,7 +139,7 @@ export function planPositions(chords, prev = null) {
       let best = null;
       for (const p of layer) {
         // A light pull back to the middle, so long runs don't drift
-        const cost = p.cost + stepCost(p.c, chords[i - 1], c, chords[i]) + Math.abs(centre(c.upper) - 62) * 0.08;
+        const cost = p.cost + stepCost(p.c, chords[i - 1], c, chords[i]) + Math.abs(centre(c.upper) - middle) * 0.08;
         if (!best || cost < best.cost) best = { c, cost, path: p.path.concat([c]) };
       }
       return best;
@@ -148,41 +148,23 @@ export function planPositions(chords, prev = null) {
   return layer.reduce((a, b) => (b.cost < a.cost ? b : a)).path;
 }
 
-// ── ROOTLESS (kept for a possible "no root in the piano" hard mode) ──
+// A/B/C positions; chords: [{ pc, quality }] → [{ form, root, upper }]
+export const planPositions = (chords, prev = null) => plan(chords, prev, positionCandidates, 62);
 
-// Every placement of a chord's A and B forms that fits the comping range.
-function candidates(rootPc, quality, lo, hi) {
+// ── ROOTLESS (hard mode) ──
+// The piano leaves the root to the bass — to you — like a real comper:
+// NoteChaser's rootless A/B voicings (A = 3 5 7 9, B = 7 9 3 5), between D3
+// and G5, planned with the same rules as the positions.
+function rootlessCandidates(rootPc, quality) {
   const out = [];
   for (const form of ['A', 'B']) {
     const iv = ROOTLESS[quality][form];
-    for (let r = rootPc; r <= hi; r += 12) {
+    for (let r = rootPc; r <= 79; r += 12) {
       const upper = iv.map(x => r + x);
-      if (upper[0] >= lo && upper[upper.length - 1] <= hi) out.push({ form, upper });
+      if (upper[0] >= 50 && upper[upper.length - 1] <= 79) out.push({ form, root: null, upper });
     }
   }
   return out;
 }
 
-// Voice-lead a run of chords: the cheapest total hand motion through the
-// whole run (a small dynamic programme). `prev` is the voicing just before
-// the run, so phrases join smoothly. chords: [{ pc, quality }].
-export function planVoicings(chords, prev = null, { lo = 50, hi = 79 } = {}) {
-  const stages = chords.map(c => candidates(c.pc, c.quality, lo, hi));
-  let layer = stages[0].map(c => ({
-    c,
-    cost: prev ? motion(prev, c.upper) : Math.abs(centre(c.upper) - 64) * 0.5,
-    path: [c],
-  }));
-  for (let i = 1; i < stages.length; i++) {
-    layer = stages[i].map(c => {
-      let best = null;
-      for (const p of layer) {
-        // A tiny nudge to alternate A/B forms, as a pianist would on fourths
-        const cost = p.cost + motion(p.c.upper, c.upper) + (p.c.form === c.form ? 0.25 : 0);
-        if (!best || cost < best.cost) best = { c, cost, path: p.path.concat([c]) };
-      }
-      return best;
-    });
-  }
-  return layer.reduce((a, b) => (b.cost < a.cost ? b : a)).path.map(x => x.upper);
-}
+export const planRootless = (chords, prev = null) => plan(chords, prev, rootlessCandidates, 64);
