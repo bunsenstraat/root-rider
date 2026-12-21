@@ -16,6 +16,9 @@ groove.
   chord: the tonic, with the bass on it, so you can hear where I is.
 - **Listen in the shimmer.** The glowing stretch of road before a gate is
   where the piano plays the next chord. Your bass plays from the gate on.
+- **That note is you.** Each time your bass note plays, a ring pulses out
+  from the bike and the corner readout shows it (`your bass: D ii`):
+  green on the root, red off it, gold on a HOME chord.
 - **Labels fade** as you master each degree (stored per degree across
   sessions) and come back when you start missing it.
 - **Misses teach.** The right lane lights amber, yours red, and the pop-up
@@ -92,6 +95,9 @@ npm test
   hit slides the note.
 - `js/audio.js` — instruments rendered once into buffers (NoteChaser's piano
   recipe; Karplus-Strong bass; synthesised drum kit), small reverb, limiter.
+  Mix: the piano leads (it's the question), the bass sits ~4 dB under it,
+  drums under both; the bass carries a 2nd harmonic so phone speakers can
+  render its pitch.
   Judging and visuals follow the *heard* time (`getOutputTimestamp`), so
   output latency doesn't count against you.
 - `js/game.js` — lanes, judging (with a ~200 ms grace for late fixes), score,

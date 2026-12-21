@@ -42,6 +42,7 @@ export class World {
     this.buildPillars();
     this.buildBike();
     this.buildParticles();
+    this.buildRings();
     this.gateVisuals = [];
     this.gatePool = [];
     this.textures = new Map();
@@ -260,6 +261,43 @@ export class World {
     this.particles.frustumCulled = false;
     this.pNext = 0;
     this.scene.add(this.particles);
+  }
+
+  // A ring that pulses out from the bike each time your bass note sounds:
+  // this is the note you are playing.
+  buildRings() {
+    this.rings = [];
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Mesh(
+        new THREE.RingGeometry(0.75, 0.95, 48),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }),
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.userData.life = 0;
+      this.rings.push(m);
+      this.scene.add(m);
+    }
+    this.ringNext = 0;
+  }
+
+  bassPulse(kind) {
+    const r = this.rings[this.ringNext];
+    this.ringNext = (this.ringNext + 1) % this.rings.length;
+    r.material.color.set({ root: 0x6bffb0, wrong: 0xff3b5c, home: 0xffd27a }[kind]);
+    r.userData.life = 1;
+  }
+
+  updateRings(dt) {
+    for (const r of this.rings) {
+      const u = r.userData;
+      if (u.life <= 0) { r.visible = false; continue; }
+      u.life = Math.max(0, u.life - dt / 0.5);
+      r.visible = true;
+      const k = 1 - u.life;
+      r.scale.setScalar(1 + k * 2.6);
+      r.material.opacity = u.life * 0.9;
+      r.position.set(this.bikeX, 0.06, this.bike.position.z);
+    }
   }
 
   burst(pos, color, count = 40, speed = 7) {
@@ -515,6 +553,7 @@ export class World {
 
     this.updateGates(dt, beat, gates, opacityOf);
     this.updateParticles(dt);
+    this.updateRings(dt);
     this.renderer.render(this.scene, this.camera);
   }
 

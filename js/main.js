@@ -6,7 +6,7 @@ import { Conductor } from './conductor.js';
 import { Game, mastery } from './game.js';
 import { World } from './scene.js';
 import { STAGES } from './stages.js';
-import { NUMERALS, KEY_NAMES } from './theory.js';
+import { NUMERALS, KEY_NAMES, pc } from './theory.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -163,6 +163,18 @@ function onEvent(type, data) {
     endRide(false);
     setTimeout(showResults, 1300);
   }
+}
+
+// Each bass note you play, as you hear it: a ring from the bike and a
+// readout, green on the root, red off it, gold for a HOME chord.
+function showBassNote(b) {
+  const kind = b.gate.free ? 'home' : b.deg === b.gate.deg ? 'root' : 'wrong';
+  world.bassPulse(kind);
+  const el = $('bassNote');
+  el.innerHTML = `your bass: <b>${KEY_NAMES[pc(b.gate.key + b.deg)]}</b> <span>${NUMERALS[b.deg]}</span>`;
+  el.className = '';
+  void el.offsetWidth; // restart the fade
+  el.className = 'show ' + kind;
 }
 
 function popJudge(text, color, sub) {
@@ -330,6 +342,7 @@ function frame(now) {
     gates = song.gates;
     lanes = game.lanes;
     deg = game.deg;
+    for (const b of conductor.takeHeardBass()) showBassNote(b);
     const up = gates.find(g => g.beat >= beat - 0.25);
     if (up && up.key !== shownKey) {
       shownKey = up.key;

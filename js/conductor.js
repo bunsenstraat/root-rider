@@ -23,6 +23,7 @@ export class Conductor {
     this.timer = null;
     this.liveBass = null; // { voice, ev, midi, at }
     this.beatHits = [];   // heard times of beats, for visuals
+    this.bassLog = [];    // bass notes as scheduled, for the visuals
   }
 
   start() {
@@ -48,6 +49,14 @@ export class Conductor {
     return audio.heardTime() - this.t0 - this.calib;
   }
   heardBeat() { return this.song.beatAt(this.heardSongTime()); }
+
+  // Bass notes that have reached the player's ears since the last call
+  takeHeardBass() {
+    const heard = this.heardSongTime() + this.t0;
+    const out = [];
+    while (this.bassLog.length && this.bassLog[0].at <= heard) out.push(this.bassLog.shift());
+    return out;
+  }
 
   at(beat) { return this.t0 + this.song.timeOf(beat); }
 
@@ -83,6 +92,7 @@ export class Conductor {
     const dur = ev.dur * this.song.spbAt(ev.beat);
     const voice = audio.bass(midi, when, dur, ev.first ? 0.95 : 0.8);
     this.liveBass = { voice, ev, midi, at: when, deg };
+    this.bassLog.push({ at: when, deg, gate: ev.gate });
   }
 
   // You changed lane. If a bass note has only just started (or is about to),
@@ -99,6 +109,7 @@ export class Conductor {
     const midi = bassMidi(lb.ev.gate.key, deg);
     const voice = audio.bass(midi, Math.max(now, lb.at), remaining, lb.ev.first ? 0.95 : 0.8);
     this.liveBass = { voice, ev: lb.ev, midi, at: Math.max(now, lb.at), deg };
+    this.bassLog.push({ at: Math.max(now, lb.at), deg, gate: lb.ev.gate, slide: true });
   }
 
   // A light jazz groove: ride on every beat with the swung skip on 2 and 4,

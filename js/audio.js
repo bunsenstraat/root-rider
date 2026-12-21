@@ -39,9 +39,11 @@ class Audio {
     this.master.connect(limiter);
 
     const bus = level => { const g = ctx.createGain(); g.gain.value = level; g.connect(this.master); return g; };
-    this.pianoBus = bus(0.8);
-    this.bassBus = bus(0.95);
-    this.drumBus = bus(0.75);
+    // The piano is the question, so it leads; the bass (you) sits under it,
+    // the drums under both. (Measured with tools in the README.)
+    this.pianoBus = bus(1.0);
+    this.bassBus = bus(0.52);
+    this.drumBus = bus(0.6);
 
     // A little room on the piano and drums: a short synthetic reverb
     this.verb = ctx.createConvolver();
@@ -215,9 +217,12 @@ class Audio {
       const v = decay * 0.5 * (cur + next);
       ring[idx] = v;
       idx = (idx + 1) % (N + 1);
-      lp += 0.3 * (cur - lp);
+      lp += 0.55 * (cur - lp);
       const t = i / sr;
-      const sine = Math.sin(2 * Math.PI * freq * t) * Math.exp(-t * 1.6) * 0.55;
+      // Weight underneath, plus a little 2nd harmonic: a phone speaker can't
+      // play the fundamental, but hears the pitch from the overtones
+      const sine = Math.sin(2 * Math.PI * freq * t) * Math.exp(-t * 1.6) * 0.28
+        + Math.sin(4 * Math.PI * freq * t) * Math.exp(-t * 3) * 0.14;
       const env = Math.min(1, i / (sr * 0.004));
       d[i] = (lp * 1.1 + sine) * env;
     }
@@ -401,7 +406,7 @@ class Audio {
   }
 
   chord(notes, when, dur, vel = 1) {
-    const level = 0.3 * vel / Math.sqrt(notes.length);
+    const level = 0.75 * vel / Math.sqrt(notes.length);
     notes.forEach((n, i) => this.pianoNote(n, when + i * 0.004, dur, level)); // a hair of roll
   }
 
