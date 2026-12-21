@@ -102,6 +102,10 @@ h2 { font-size: 1.8rem; font-weight: 900; letter-spacing: 0.05em; }
 .degRow .bar i { display: block; height: 100%; background: linear-gradient(90deg, #6bffb0, #ffd27a); }
 .degRow .p { width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; opacity: 0.85; }
 
+label.vol { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; opacity: 0.9; }
+label.vol input { width: 150px; accent-color: #ff4fa3; }
+label.vol .volVal { width: 3em; text-align: left; font-variant-numeric: tabular-nums; }
+
 #calDots { display: flex; gap: 8px; justify-content: center; min-height: 20px; }
 #calDots i { width: 14px; height: 14px; border-radius: 50%; background: rgba(255,255,255,0.15); }
 #calDots i.on { background: #ff4fa3; box-shadow: 0 0 10px #ff4fa3; }

@@ -57,6 +57,28 @@ function renderStagePick() {
 }
 renderStagePick();
 
+// Bass volume: AirPods and phone speakers hear the low end very differently
+function setupBassSliders() {
+  const v = settings.bassVolume ?? 100;
+  audio.setBassVolume(v / 100);
+  for (const id of ['bassVol', 'bassVol2']) {
+    const el = $(id);
+    const label = el.parentElement.querySelector('.volVal');
+    el.value = v;
+    label.textContent = `${v}%`;
+    el.oninput = () => {
+      settings.bassVolume = +el.value;
+      audio.setBassVolume(settings.bassVolume / 100);
+      for (const other of ['bassVol', 'bassVol2']) {
+        $(other).value = el.value;
+        $(other).parentElement.querySelector('.volVal').textContent = `${el.value}%`;
+      }
+      saveSettings();
+    };
+  }
+}
+setupBassSliders();
+
 $('howBtn').onclick = () => $('how').classList.toggle('hidden');
 // First time: Ride starts the guided first ride
 $('playBtn').onclick = () => (settings.tutorialDone ? startRide(settings.stage) : startTutorial());

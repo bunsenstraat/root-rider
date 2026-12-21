@@ -106,8 +106,10 @@ npm test
   same beat; steering just after it started slides it.
 - `js/audio.js` — instruments rendered once into buffers (NoteChaser's piano
   recipe; Karplus-Strong bass; synthesised drum kit), small reverb, limiter.
-  Mix: the piano leads (it's the question), the bass sits ~4 dB under it,
-  drums under both; the bass carries a 2nd harmonic so phone speakers can
+  Mix: the piano leads (it's the question), the bass sits ~6 dB under it by
+  loudness (and a *Bass volume* slider on the title and pause screens lets
+  you set it for headphones vs. phone speaker), drums under both; bass notes
+  ring out in ~1.3 s like a plucked upright; the bass carries a 2nd harmonic so phone speakers can
   render its pitch.
   Judging and visuals follow the *heard* time (`getOutputTimestamp`), so
   output latency doesn't count against you.

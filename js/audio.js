@@ -11,6 +11,8 @@
 const SAMPLE_ANCHORS = [36, 48, 60, 72, 84];
 const BASS_ANCHORS = [28, 32, 36, 40, 44, 48, 52];
 
+export const BASS_LEVEL = 0.26; // bus level at 100 %: ~6 dB under the piano by loudness (measured)
+
 export const midiToFreq = m => 440 * Math.pow(2, (m - 69) / 12);
 
 class Audio {
@@ -20,6 +22,12 @@ class Audio {
     this.bassBank = new Map(); // anchor -> { buf, freq }
     this.drums = {};
     this.ready = null;
+    this.bassVolume = 1; // the player's Bass slider, 0–1.5
+  }
+
+  setBassVolume(v) {
+    this.bassVolume = v;
+    if (this.bassBus) this.bassBus.gain.setTargetAtTime(BASS_LEVEL * v, this.ctx.currentTime, 0.05);
   }
 
   init() {
@@ -42,7 +50,7 @@ class Audio {
     // The piano is the question, so it leads; the bass (you) sits under it,
     // the drums under both. (Measured with tools in the README.)
     this.pianoBus = bus(1.0);
-    this.bassBus = bus(0.52);
+    this.bassBus = bus(BASS_LEVEL * this.bassVolume);
     this.drumBus = bus(0.6);
 
     // A little room on the piano and drums: a short synthetic reverb
@@ -210,7 +218,9 @@ class Audio {
     let s = 0;
     for (let i = 0; i <= N; i++) { s += 0.5 * ((Math.random() * 2 - 1) - s); ring[i] = s; }
     let idx = 0, lp = 0;
-    const decay = 0.9965;
+    // Loss per trip round the string, for a ~1.3 s ring-out: a plucked
+    // upright decays; it doesn't drone (0.9965 per period rang for seconds)
+    const decay = Math.exp(Math.log(0.001) / (1.3 * freq));
     for (let i = 0; i < n; i++) {
       const cur = ring[idx];
       const next = ring[(idx + 1) % (N + 1)];
