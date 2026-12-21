@@ -48,8 +48,41 @@ export const PROGRESSIONS = {
 
 export const pc = n => ((n % 12) + 12) % 12;
 
+// ── SPELLING ──
+// Notes are named by letter from the key and their role in the chord, so
+// in E major vi is C♯-7 (C♯ E G♯ B), not D♭-7 with an "A♭". Letters are
+// 0–6 for C D E F G A B.
+const LETTERS = 'CDEFGAB';
+const LETTER_PC = [0, 2, 4, 5, 7, 9, 11];
+const ACC = { '-2': '𝄫', '-1': '♭', 0: '', 1: '♯', 2: '𝄪' };
+export function spell(notePc, letter) {
+  const L = ((letter % 7) + 7) % 7;
+  const d = pc(notePc - LETTER_PC[L] + 6) - 6;
+  return Math.abs(d) <= 2 ? LETTERS[L] + ACC[d] : KEY_NAMES[pc(notePc)];
+}
+const keyLetter = key => LETTERS.indexOf(KEY_NAMES[pc(key)][0]);
+// Major-scale step of a degree (diatonic roots only; others fall back)
+const STEP = { 0: 0, 2: 1, 4: 2, 5: 3, 7: 4, 9: 5, 11: 6 };
+// Letter offset above the root for each interval: 3rds, 5ths, 7ths, and
+// 9ths/13ths in the rootless voicings (a 6 on a -6 chord)
+const TONE_LETTER = { 0: 0, 1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6 };
+
+export function rootLetter(key, degree) {
+  return STEP[degree] === undefined ? null : keyLetter(key) + STEP[degree];
+}
+export function spellDegree(key, degree) {
+  const L = rootLetter(key, degree);
+  return L === null ? KEY_NAMES[pc(key + degree)] : spell(pc(key + degree), L);
+}
+// Name of any chord note, by its interval above the chord's root
+export function spellChordNote(key, degree, midi) {
+  const L = rootLetter(key, degree);
+  if (L === null) return KEY_NAMES[pc(midi)];
+  return spell(pc(midi), L + TONE_LETTER[pc(midi - key - degree)]);
+}
+
 export function chordSymbol(keyRoot, degree, quality) {
-  return KEY_NAMES[pc(keyRoot + degree)] + QUALITY_SUFFIX[quality];
+  return spellDegree(keyRoot, degree) + QUALITY_SUFFIX[quality];
 }
 
 // Bass note for a degree: always in the octave C2–B2 (MIDI 36–47).

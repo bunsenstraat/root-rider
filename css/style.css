@@ -45,7 +45,7 @@ button.primary {
 }
 #judge .pos { display: inline-block; font-size: 0.8em; padding: 0 0.4em; margin-left: 2px; border: 1px solid rgba(255,255,255,0.5); border-radius: 5px; }
 #judge small { display: block; font-size: 1rem; font-weight: 700; letter-spacing: 0.03em; color: #eee8ff; text-shadow: 0 0 10px #000; margin-top: 2px; }
-#judge.show { animation: pop 0.9s ease-out forwards; }
+#judge.show { animation: pop 1.6s ease-out forwards; }
 @keyframes pop {
   0% { opacity: 0; transform: translate(-50%, -30%) scale(0.7); }
   12% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
@@ -71,7 +71,7 @@ button.primary {
 @keyframes sign { 0% { opacity: 0; transform: translateY(10px); } 10% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
 
 #hint {
-  position: absolute; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); text-align: center; pointer-events: none;
+  position: absolute; left: 0; right: 0; bottom: calc(180px + env(safe-area-inset-bottom)); text-align: center; pointer-events: none;
   font-size: 0.95rem; opacity: 0.85; text-shadow: 0 0 8px #000; padding: 0 16px;
 }
 
@@ -151,6 +151,37 @@ label.vol .volVal { width: 3em; text-align: left; font-variant-numeric: tabular-
 #caption b { color: #ffd27a; }
 #caption.fresh { animation: cap 0.5s ease-out; }
 @keyframes cap { 0% { opacity: 0; transform: translate(-50%, -8px); } 100% { opacity: 1; transform: translate(-50%, 0); } }
+
+/* The chord just played: name, position, notes and a little keyboard. It
+   stays until the next chord, with the previous one ghosted underneath so
+   the voice leading is visible. */
+#chordCard {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(62px + env(safe-area-inset-bottom));
+  width: min(92vw, 340px); pointer-events: none; text-align: center;
+  background: rgba(14,6,34,0.78); border: 1px solid rgba(200,180,255,0.25); border-radius: 12px; padding: 6px 10px 8px;
+}
+#chordCard.fresh { animation: ccIn 0.35s ease-out; }
+@keyframes ccIn { 0% { opacity: 0.2; transform: translate(-50%, 6px); } 100% { opacity: 1; transform: translate(-50%, 0); } }
+#chordCard .cc-head { font-weight: 800; font-size: 0.95rem; }
+#chordCard .cc-head .pos { font-size: 0.75rem; padding: 0 0.4em; margin-left: 4px; border: 1px solid rgba(255,255,255,0.5); border-radius: 5px; font-weight: 700; }
+#chordCard .cc-head .ok { color: #6bffb0; } #chordCard .cc-head .bad { color: #ff3b5c; } #chordCard .cc-head .home { color: #ffd27a; }
+#chordCard .cc-notes { font-size: 0.85rem; opacity: 0.85; margin: 2px 0 5px; letter-spacing: 0.04em; }
+#chordCard .cc-notes b { color: #ffd27a; }
+#chordCard .kb { width: 100%; height: 34px; display: block; }
+.kb .w { fill: #e8e4f5; stroke: #1a0b33; stroke-width: 0.6; }
+.kb .b { fill: #2a2140; stroke: #1a0b33; stroke-width: 0.5; }
+.kb .ghost { fill: #8f86b8; }
+.kb .b.ghost { fill: #6e6596; }
+.kb .up { fill: #5fd3ff; }
+.kb .root { fill: #ffd27a; }
+.kb .c-mark { fill: #8a7fb0; font-size: 4px; }
+/* Landscape: the bike drives along the bottom middle, so the card moves to
+   the bottom-left corner, above the bass readout */
+@media (min-aspect-ratio: 1/1) {
+  #chordCard { left: calc(14px + env(safe-area-inset-left)); transform: none; bottom: calc(56px + env(safe-area-inset-bottom)); width: min(34vw, 320px); }
+  #chordCard.fresh { animation: ccInL 0.35s ease-out; }
+}
+@keyframes ccInL { 0% { opacity: 0.2; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
 
 @media (max-width: 430px) {
   #score { font-size: 1.4rem; }

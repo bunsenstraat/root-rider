@@ -6,7 +6,7 @@ import { Conductor } from './conductor.js';
 import { Game, mastery } from './game.js';
 import { World } from './scene.js';
 import { LEVELS, SECTIONS, describeStep } from './stages.js';
-import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions } from './theory.js';
+import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions, spellChordNote, spellDegree } from './theory.js';
 import { TUTORIAL_STAGE, tutorialScript } from './tutorial.js';
 import { sf2Active, sf2Voice, sf2Install, sf2Uninstall, sf2Store, sf2Load, sf2Forget, sf2SelectPreset, sf2Info, SF2_PRESET_STORAGE_KEY } from './soundfont.js';
 
@@ -188,6 +188,7 @@ function toTitle() {
   $('hud').classList.add('hidden');
   $('hint').classList.add('hidden');
   $('caption').classList.add('hidden');
+  $('chordCard').classList.add('hidden');
   renderTitle();
   show('title');
 }
@@ -224,6 +225,8 @@ async function startRide(stageIdx, { tutorial: tut = false } = {}) {
   game = new Game({ song, conductor, bot: BOT, practice: tutorial, adaptive: !tutorial && forcedLevel === null || params.has('adaptive'), scoreMult: !tutorial && settings.rootless ? 1.5 : 1, onEvent });
   song.ensure(16);
   shownKey = null;
+  ccPrev = null;
+  $('chordCard').classList.add('hidden');
   hideScreens();
   $('hud').classList.remove('hidden');
   $('hud').classList.toggle('tutorial', tutorial);
@@ -282,6 +285,7 @@ function onEvent(type, data) {
   if (type === 'judge') {
     const g = data.gate;
     world.judged(g, data.result, data.got);
+    showChordCard(g, data.result);
     if (data.result === 'free') {
       if (data.home) popJudge('HOME', '#ffd27a', `key of ${KEY_NAMES[g.key]}`);
     } else {
@@ -324,6 +328,7 @@ function onEvent(type, data) {
       const mine = song.gates.filter(g => ['guided', 'late', 'solo'].includes(g.tut) && g.result);
       const got = mine.filter(g => g.result !== 'miss').length;
       $('tutScore').textContent = `You found ${got} of ${mine.length} roots${got === mine.length ? ' — every one!' : '.'}`;
+      $('chordCard').classList.add('hidden');
       show('tutDone');
     }, 2600);
   }
@@ -356,10 +361,74 @@ function showBassNote(b) {
   const kind = b.gate.free ? 'home' : b.deg === b.gate.deg ? 'root' : early ? 'hold' : 'wrong';
   world.bassPulse(kind);
   const el = $('bassNote');
-  el.innerHTML = `your bass: <b>${KEY_NAMES[pc(b.gate.key + b.deg)]}</b> <span>${NUMERALS[b.deg]}</span>`;
+  el.innerHTML = `your bass: <b>${spellDegree(b.gate.key, b.deg)}</b> <span>${NUMERALS[b.deg]}</span>`;
   el.className = '';
   void el.offsetWidth; // restart the fade
   el.className = 'show ' + kind;
+}
+
+// ── CHORD CARD ──
+// The chord just played stays on screen until the next one: its name and
+// position, its notes (left-hand root | upper voices), and a keyboard from
+// C2 to C6 with them lit — the previous chord ghosted underneath, so you
+// see which voices held and which moved.
+const KB_LO = 36, KB_HI = 84;
+const isBlack = m => [1, 3, 6, 8, 10].includes(m % 12);
+const kbKeys = new Map();
+(function buildKeyboard() {
+  const svg = document.querySelector('#chordCard .kb');
+  const NS = 'http://www.w3.org/2000/svg';
+  const whites = [];
+  for (let m = KB_LO; m <= KB_HI; m++) if (!isBlack(m)) whites.push(m);
+  const w = 280 / whites.length;
+  const xOf = new Map();
+  whites.forEach((m, i) => {
+    const r = document.createElementNS(NS, 'rect');
+    r.setAttribute('x', i * w); r.setAttribute('y', 0); r.setAttribute('width', w); r.setAttribute('height', 40);
+    r.setAttribute('class', 'w');
+    svg.appendChild(r);
+    kbKeys.set(m, r);
+    xOf.set(m, i * w);
+    if (m % 12 === 0) {
+      const t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', i * w + 1); t.setAttribute('y', 38); t.setAttribute('class', 'c-mark');
+      t.textContent = 'C' + (m / 12 - 1);
+      svg.appendChild(t);
+    }
+  });
+  for (let m = KB_LO; m <= KB_HI; m++) {
+    if (!isBlack(m)) continue;
+    const r = document.createElementNS(NS, 'rect');
+    r.setAttribute('x', xOf.get(m - 1) + w * 0.65); r.setAttribute('y', 0);
+    r.setAttribute('width', w * 0.7); r.setAttribute('height', 24);
+    r.setAttribute('class', 'b');
+    svg.appendChild(r);
+    kbKeys.set(m, r);
+  }
+})();
+let ccPrev = null; // notes of the chord shown before, for the ghost
+
+function showChordCard(g, result) {
+  const card = $('chordCard');
+  const hasRoot = g.notes.length > 3 && pc(g.notes[0]) === pc(g.key + g.deg) && !song.rootless;
+  const name = n => spellChordNote(g.key, g.deg, n);
+  const upper = hasRoot ? g.notes.slice(1) : g.notes;
+  const cls = result === 'free' ? 'home' : result === 'miss' ? 'bad' : 'ok';
+  const pos = song.rootless ? `rootless ${g.form}` : g.form;
+  card.querySelector('.cc-head').innerHTML = `<span class="${cls}">${g.numeral}</span> · ${g.symbol} <span class="pos">${pos}</span>`;
+  card.querySelector('.cc-notes').innerHTML = hasRoot
+    ? `<b>${name(g.notes[0])}</b> | ${upper.map(name).join(' ')}`
+    : `(${spellDegree(g.key, g.deg)}) ${upper.map(name).join(' ')}`;
+  for (const [m, el] of kbKeys) el.setAttribute('class', isBlack(m) ? 'b' : 'w');
+  for (const n of ccPrev || []) { const el = kbKeys.get(n); if (el) el.classList.add('ghost'); }
+  g.notes.forEach((n, i) => {
+    const el = kbKeys.get(n);
+    if (!el) return;
+    el.classList.remove('ghost');
+    el.classList.add(hasRoot && i === 0 ? 'root' : 'up');
+  });
+  ccPrev = g.notes;
+  card.classList.remove('hidden', 'fresh'); void card.offsetWidth; card.classList.add('fresh');
 }
 
 function popJudge(text, color, sub) {
@@ -424,6 +493,7 @@ function showResults() {
   }
   $('resEars').innerHTML = html;
   $('hud').classList.add('hidden');
+  $('chordCard').classList.add('hidden');
   renderTitle();
   show('results');
 }

@@ -81,8 +81,12 @@ only *reacts* fares on each rung: fine up to Night Shift; to stay in
   phrase is planned as a whole: the upper voices move as little as possible,
   the position alternates when the root moves by a 4th, and ♭7ths resolve
   down by step (vi→ii G→F, ii→V C→B, V→I F→E). `node tools/voicings.mjs`
-  prints every progression's voicings. The pop-up after each chord shows its
-  position.
+  prints every progression's voicings.
+- **The chord card** shows the chord just played until the next one: its
+  name and position, its notes (`D | A C F`: left-hand root, then the upper
+  voices) and a little keyboard with them lit, the previous chord ghosted
+  underneath so you can see which voices held and which moved. Notes are
+  spelled by key and chord role (in E major vi is C♯-7: C♯ E G♯ B).
 - **Rootless hard mode** (checkbox on the title screen): the piano plays
   NoteChaser's rootless A/B voicings (A = 3 5 7 9, B = 7 9 3 5) and never
   the root — you only hear it implied, like a real bassist does. Same

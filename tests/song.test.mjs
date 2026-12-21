@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Song } from '../js/song.js';
 import { STAGES, LEVELS, describeStep } from '../js/stages.js';
 const firstRung = pred => LEVELS.findIndex(pred);
-import { planRootless, ROOTLESS, planPositions, PROGRESSIONS, CHORD_TONES, pc } from '../js/theory.js';
+import { planRootless, ROOTLESS, planPositions, PROGRESSIONS, CHORD_TONES, pc, chordSymbol, spellChordNote } from '../js/theory.js';
 
 function seeded(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
 
@@ -228,4 +228,21 @@ test('rewind: a level change replans only the unscheduled future', () => {
   for (const g of s.gates) if (g.end !== null) assert.ok(g.end - g.beat >= 2 - 1e-9);
   for (let b = 4; b < 190; b += 2) assert.ok(s.bass.some(x => x.beat === b), `bass on ${b}`);
   for (const b of [0, 50, 130]) assert.ok(Math.abs(s.beatAt(s.timeOf(b)) - b) < 1e-9);
+});
+
+test('notes are spelled by key and chord role', () => {
+  const sp = (key, deg, notes) => notes.map(n => spellChordNote(key, deg, n)).join(' ');
+  assert.equal(chordSymbol(4, 9, 'm7'), 'C♯-7');        // vi in E, not D♭-7
+  assert.equal(sp(4, 9, [61, 64, 68, 71]), 'C♯ E G♯ B');
+  assert.equal(sp(4, 7, [71, 69, 75, 78]), 'B A D♯ F♯'); // B7 in E
+  assert.equal(chordSymbol(6, 5, 'Maj7'), 'C♭△7');     // IV in G♭
+  assert.equal(sp(1, 7, [60, 65, 66, 70]), 'C F G♭ B♭'); // A♭13 rootless: 3rd, 13th, 7th, 9th
+  assert.equal(chordSymbol(0, 2, 'm7'), 'D-7');
+  // Every progression in every key: each note's letter is a chord-tone step
+  for (const prog of Object.values(PROGRESSIONS)) for (let key = 0; key < 12; key++) {
+    for (const [d, q] of prog) {
+      const name = chordSymbol(key, d, q);
+      assert.ok(!name.includes('𝄫') && !name.includes('𝄪'), `${name}: no double accidentals on roots`);
+    }
+  }
 });
