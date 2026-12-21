@@ -12,7 +12,7 @@
 // Each key starts with a free "home" chord: the tonic, with the bass on it
 // whatever lane you're in, so you know where I is before the band moves.
 
-import { PROGRESSIONS, MINOR_PROGS, NUMERALS, planPositions, pc, chordSymbol, romanFor, secondaryOf, keyName } from './theory.js';
+import { PROGRESSIONS, MINOR_PROGS, NUMERALS, planPositions, pc, chordSymbol, romanFor, secondaryOf, keyName, colourChord } from './theory.js';
 import { STAGES } from './stages.js';
 
 // Generator state that a rewind restores (the level itself is not: that's
@@ -166,7 +166,14 @@ export class Song {
     // Minor-key progressions are heard against a minor tonic (HOME is i-6)
     const minor = MINOR_PROGS.has(progName);
     if (keyChange) chords.push({ deg: 0, q: minor ? 'm6' : 'Maj7', free: true });
-    for (const [deg, q] of PROGRESSIONS[progName]) chords.push({ deg, q, free: false });
+    // In major keys from the colours rung on, the tonic is sometimes I6 and
+    // the dominant V7sus4 (a repeat keeps its first pass's colours)
+    const colours = st.colours && !minor && !spec;
+    PROGRESSIONS[progName].forEach(([deg, q], i) => {
+      const quality = repeat && this.lastColours ? this.lastColours[i] : colours ? colourChord(deg, q, this.rng) : q;
+      chords.push({ deg, q: quality, free: false });
+    });
+    this.lastColours = chords.filter(c => !c.free).map(c => c.q);
 
     // How early the piano calls each chord. The first chord of a progression
     // you haven't heard yet can't be predicted, so it always gets at least

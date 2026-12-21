@@ -21,11 +21,14 @@
 //   rootInComp   the piano's left hand plays the root (A/B/C positions are
 //                root + three upper voices)
 //   grace        seconds after the downbeat a late fix still counts (0.2)
+//   colours      the tonic is sometimes I6 and the dominant V7sus4
 //   repeats      times each progression is played (a chorus to learn, then
 //                one to ride ahead of). The first chord of a new
 //                progression is always called at least two beats early.
 
 const S1 = ['I-IV-I-V', 'I-V-I-IV', 'I-IV-V-I', 'IV-V-I', 'IV-I-V-I'];
+// ii-V-I is as basic as I-IV-V in jazz: it joins in Home Lights already
+const S1b = [...S1, 'ii-V-I', 'ii-V', 'I-ii-V-I', 'I-IV-ii-V'];
 const S2 = ['ii-V-I', 'ii-V', 'Turnaround (I-vi-ii-V)', 'vi-ii-V-I', 'Plagal (I-IV-I)', 'I-vi-IV-V', 'ii-V-I-vi'];
 const S3 = [...S2, 'iii-vi-ii-V', 'I-iii-IV-V'];
 const M1 = ['Minor ii-V-i', 'i-iv-V-i', 'iiø-V-i-iv'];
@@ -41,8 +44,8 @@ const MINOR_LABELS = { 0: 'i', 2: 'iiø', 3: '♭III', 5: 'iv', 7: 'V', 8: '♭V
 const BORROWED_LABELS = { 5: 'IV·iv' };
 
 export const SECTIONS = {
-  'Home Lights': 'Three lanes: home (I), away (IV), tension (V).',
-  'Two-Five Junction': 'ii and vi join the road: ii-V-I, turnarounds and friends.',
+  'Home Lights': 'Home (I), away (IV), tension (V) — then ii joins for the ii-V-I. I is sometimes I6 and V sometimes V7sus4: same roots, other colours.',
+  'Two-Five Junction': 'vi joins the road: turnarounds and friends.',
   'Night Shift': 'iii joins too, and progressions now play twice — the second time, ride ahead of them.',
   'Minor Avenue': 'Minor keys: i, iiø, iv and an altered V — then ♭III, ♭VI and ♭VII.',
   'Side Streets': 'Borrowed chords in a major key: iv, ♭VI, ♭VII, the backdoor ii-V.',
@@ -56,7 +59,8 @@ const add = (section, lanes, progs, shape, bpms, extra = {}) => {
   for (const bpm of bpms) {
     rungs.push({
       section, lanes, progs, bpm, ...shape,
-      rootInComp: true, ramp: 0, gates: null, keyEvery: 2, ...extra,
+      // colours (I6, V7sus4) everywhere after the first Home Lights rungs
+      rootInComp: true, ramp: 0, gates: null, keyEvery: 2, colours: section !== 'Home Lights', ...extra,
     });
   }
 };
@@ -66,8 +70,9 @@ const ONE_BAR = { barsPerChord: 1, lead: 2 };     // a chord per bar, 2 beats' w
 const PUSHED = { barsPerChord: 1, lead: 1 };      // one beat's warning
 const ANTICIPATED = { barsPerChord: 1, lead: 1 / 3 };
 
-add('Home Lights', [0, 5, 7], S1, CALL_BAR, [76, 82, 88, 94, 100]);
-add('Home Lights', [0, 5, 7], S1, ONE_BAR, [80, 86, 92, 98]);
+add('Home Lights', [0, 5, 7], S1, CALL_BAR, [76, 82, 88]);
+add('Home Lights', [0, 2, 5, 7], S1b, CALL_BAR, [80, 86, 92], { colours: true });
+add('Home Lights', [0, 2, 5, 7], S1b, ONE_BAR, [80, 86, 92, 98], { colours: true });
 add('Two-Five Junction', [0, 2, 5, 7, 9], S2, CALL_BAR, [80, 86, 92, 98, 104]);
 add('Two-Five Junction', [0, 2, 5, 7, 9], S2, TWO_BAR_HALF, [88, 94, 100]);
 add('Two-Five Junction', [0, 2, 5, 7, 9], S2, ONE_BAR, [84, 90, 96, 102]);

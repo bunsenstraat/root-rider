@@ -31,16 +31,20 @@ if (settings.unlocked !== undefined) {
 }
 // Ladder v2 added three sections before Ahead of the Band (old rungs 29+):
 // move a saved level up there along with them
-if (!settings.ladder || settings.ladder < 3) {
-  // v1 → v2: three sections went in before Ahead of the Band (old rung 29)
-  // v2 → v3: Detour Drive (9 rungs) went in before the Tritone Tunnel (rung 47)
+if ((settings.ladder || 1) < 4) {
+  // Saved levels follow the ladder as sections go in:
+  // v2: three sections before Ahead of the Band (old rung 29)
+  // v3: Detour Drive (9 rungs) before the Tritone Tunnel (rung 47)
+  // v4: Home Lights got a rung (ii joins), so everything from rung 6 moves 1
   const shift = (from, by) => {
     if (settings.level >= from) settings.level += by;
     if (settings.peakLevel >= from) settings.peakLevel += by;
   };
-  if (!settings.ladder) shift(28, 26);
-  shift(46, LEVELS.filter(l => l.section === 'Detour Drive').length);
-  settings.ladder = 3;
+  const v = settings.ladder || 1;
+  if (v < 2) shift(28, 26);
+  if (v < 3) shift(46, 9);
+  if (v < 4) shift(5, 1);
+  settings.ladder = 4;
   saveSettings();
 }
 // Test hook: ?level=12 (or the old ?stage=) starts on that rung, no warm-up

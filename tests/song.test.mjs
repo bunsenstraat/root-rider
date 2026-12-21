@@ -291,3 +291,32 @@ test('secondary dominants: named by function, before the tritone subs', async ()
   s.ensure(500);
   assert.ok(s.gates.some(g => g.func === 'V/ii' && g.symbol === chordSymbol(g.key, 9, '7')), 'a V/ii shows up');
 });
+
+test('colours: I6 and V7sus4 share the lanes of I and V, from Home Lights\' ii step on', () => {
+  const firstColour = LEVELS.findIndex(l => l.colours);
+  assert.equal(LEVELS[firstColour].section, 'Home Lights');
+  assert.ok(LEVELS[firstColour].lanes.includes(2), 'ii is on the road when the colours start');
+  for (let r = 0; r < firstColour; r++) {
+    const s = new Song({ startStage: r, rng: seeded(30 + r) });
+    s.ensure(200);
+    assert.ok(s.gates.every(g => !['6', '7sus4'].includes(g.quality)), 'plain chords first');
+  }
+  const s = new Song({ startStage: firstColour + 2, rng: seeded(7) });
+  s.ensure(1200);
+  const six = s.gates.filter(g => g.quality === '6'), sus = s.gates.filter(g => g.quality === '7sus4');
+  assert.ok(six.length > 3 && sus.length > 3, `colours show up (${six.length} I6, ${sus.length} Vsus)`);
+  assert.ok(six.every(g => g.deg === 0 && g.numeral === 'I6') && sus.every(g => g.deg === 7 && g.numeral === 'Vsus'));
+  // minor keys keep their own chords
+  const m = new Song({ startStage: LEVELS.findIndex(l => l.section === 'Minor Avenue'), rng: seeded(9) });
+  m.ensure(400);
+  assert.ok(m.gates.every(g => !['6', '7sus4'].includes(g.quality)));
+  // sus voice leading: ii's 7th holds into the sus4, the sus chord's ♭7 falls into I
+  for (let key = 0; key < 12; key++) {
+    const ch = [[2, 'm7'], [7, '7sus4'], [0, '6']].map(([d, q]) => ({ pc: pc(key + d), quality: q }));
+    const v = planPositions(ch);
+    const k1 = v[0].upper.findIndex(n => pc(n) === pc(ch[0].pc + 10));
+    assert.equal(v[1].upper[k1], v[0].upper[k1], `key ${key}: ii's 7th holds as the 4th`);
+    const k2 = v[1].upper.findIndex(n => pc(n) === pc(ch[1].pc + 10));
+    assert.ok([-1, -2].includes(v[2].upper[k2] - v[1].upper[k2]), `key ${key}: sus ♭7 resolves down`);
+  }
+});

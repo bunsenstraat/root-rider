@@ -28,7 +28,7 @@ export const ROOTLESS = {
   m6:   { A: [3, 7, 9, 14],  B: [9, 14, 15, 19] },
 };
 
-const QUALITY_SUFFIX = { m7: '-7', '7': '7', Maj7: '△7', m7b5: 'ø7', '7alt': '7alt', m6: '-6' };
+const QUALITY_SUFFIX = { m7: '-7', '7': '7', Maj7: '△7', m7b5: 'ø7', '7alt': '7alt', m6: '-6', '6': '6', '7sus4': '7sus4' };
 
 // Progressions: [degree, quality] per chord.
 export const PROGRESSIONS = {
@@ -66,6 +66,10 @@ export const PROGRESSIONS = {
   'Minor ii-V to major (iiø-V-I)': [[2, 'm7b5'], [7, '7alt'], [0, 'Maj7']],
   'I-vi-iv-♭VII':                [[0, 'Maj7'], [9, 'm7'], [5, 'm7'], [10, '7']],
 
+  // ii-V-I next to I-IV-V from the start
+  'I-ii-V-I':                    [[0, 'Maj7'], [2, 'm7'], [7, '7'], [0, 'Maj7']],
+  'I-IV-ii-V':                   [[0, 'Maj7'], [5, 'Maj7'], [2, 'm7'], [7, '7']],
+
   // Secondary dominants: the V7 of another chord in the key
   'I-VI7-ii-V':                  [[0, 'Maj7'], [9, '7'], [2, 'm7'], [7, '7']],
   'II7-V7-I (V of V)':           [[2, '7'], [7, '7'], [0, 'Maj7']],
@@ -90,6 +94,15 @@ export const PROGRESSIONS = {
 // Progressions in a minor key (the rest are in major)
 export const MINOR_PROGS = new Set(['Minor ii-V-i', 'i-iv-V-i', 'iiø-V-i-iv', 'i-♭VI-iiø-V', 'i-♭VII-♭VI-V', 'i-iv-♭VII-♭III', 'iiø-V-i-♭VI']);
 
+// Colours: the tonic sometimes as I6, the dominant sometimes as V7sus4 —
+// same roots, so same lanes, but C6 shares its notes with Am7 and G7sus4
+// sounds like F over G: the ear has to find the real root. `rng` decides.
+export function colourChord(degree, quality, rng) {
+  if (degree === 0 && quality === 'Maj7' && rng() < 0.4) return '6';
+  if (degree === 7 && quality === '7' && rng() < 0.35) return '7sus4';
+  return quality;
+}
+
 // What a dominant chord on a degree other than V does, in a major key:
 // VI7 is V/ii, II7 is V/V, III7 is V/vi, I7 is V/IV, VII7 is V/iii.
 const SECONDARY_TARGET = { 0: 'IV', 2: 'V', 4: 'vi', 9: 'ii', 11: 'iii' };
@@ -105,7 +118,8 @@ const ROMAN_ACC = { 1: '♭', 3: '♭', 6: '♯', 8: '♭', 10: '♭' };
 export function romanFor(degree, quality) {
   const minorish = ['m7', 'm6', 'm7b5'].includes(quality);
   const r = minorish ? ROMAN[degree].toLowerCase() : ROMAN[degree];
-  return (ROMAN_ACC[degree] || '') + r + (quality === 'm7b5' ? 'ø' : '');
+  const suffix = { m7b5: 'ø', '6': '6', '7sus4': 'sus' }[quality] || '';
+  return (ROMAN_ACC[degree] || '') + r + suffix;
 }
 
 export const pc = n => ((n % 12) + 12) % 12;
@@ -179,6 +193,9 @@ function motion(a, b) {
 // 7th (a 6 standing in for the 7th on a -6 chord).
 export const CHORD_TONES = {
   m7: [3, 7, 10], '7': [4, 7, 10], Maj7: [4, 7, 11], m7b5: [3, 6, 10], '7alt': [4, 8, 10], m6: [3, 7, 9],
+  // Colours of I and V: the major 6 (C6 — the same notes as Am7, but on C)
+  // and the 7sus4 (G7sus4 — F/G, the 4th in place of the 3rd)
+  '6': [4, 7, 9], '7sus4': [5, 7, 10],
 };
 export const POSITIONS = {
   A: ([t3, t5, t7]) => [t3, t5, t7],
@@ -223,7 +240,9 @@ function stepCost(prev, prevChord, next, nextChord) {
       const t7 = pc(prevChord.pc + t7iv);
       const i = prev.upper.findIndex(n => pc(n) === t7);
       const d = next.upper[i] - prev.upper[i];
-      if (d !== -1 && d !== -2) cost += 10;
+      // …or holds, when the next chord is a sus4: ii's 7th becomes V7sus4's 4th
+      const ok = d === -1 || d === -2 || (d === 0 && nextChord.quality === '7sus4');
+      if (!ok) cost += 10;
     }
     if (prev.form === next.form) cost = Infinity;
   }
