@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Song } from '../js/song.js';
-import { STAGES, LEVELS, describeStep } from '../js/stages.js';
+import { STAGES, LEVELS, describeStep, fromV4, fromV5 } from '../js/stages.js';
 const firstRung = pred => LEVELS.findIndex(pred);
 import { planRootless, ROOTLESS, planPositions, PROGRESSIONS, CHORD_TONES, pc, chordSymbol, spellChordNote } from '../js/theory.js';
 
@@ -416,4 +416,30 @@ test('the piano never plays two hits less than a beat apart', () => {
   };
   LEVELS.forEach((l, r) => { const s = new Song({ startStage: r, rng: seeded(40 + r) }); s.ensure(200); check(s, `level ${r + 1}`); });
   for (let seed = 1; seed <= 20; seed++) check(bumpyRide(seed), `bumpy ride ${seed}`);
+});
+
+test('when the harmony speeds up, the tempo really comes down', () => {
+  const perChord = l => l.barsPerChord * 4 * 60 / l.bpm, warning = l => l.lead * 60 / l.bpm;
+  for (let i = 1; i < LEVELS.length; i++) {
+    const a = LEVELS[i - 1], b = LEVELS[i];
+    if (b.barsPerChord < a.barsPerChord) assert.ok(perChord(b) >= 0.7 * perChord(a), `level ${i + 1}: a chord every ${perChord(b).toFixed(1)} s, was ${perChord(a).toFixed(1)}`);
+    if (b.lead < a.lead && b.lead >= 1) assert.ok(warning(b) >= 0.6 * warning(a), `level ${i + 1}: ${warning(b).toFixed(2)} s warning, was ${warning(a).toFixed(2)}`);
+  }
+  // and you hear the new tempo on a HOME chord first
+  const i = LEVELS.findIndex(l => l.barsPerChord === 1);
+  const s = new Song({ startStage: i - 1, rng: seeded(2) });
+  s.ensure(60); s.setLevel(i); s.ensure(140);
+  const first = s.gates.find(g => g.stage === i);
+  assert.ok(first.free && first.keyStart);
+  assert.ok(Math.abs(60 / s.spbAt(first.beat) - LEVELS[i].bpm) < 1e-9, 'HOME is already at the new tempo');
+});
+
+test('saved levels land in the same place on the slower ladder', () => {
+  assert.equal(fromV5(0), 0);
+  for (const [old, section, bars, lead, bpm] of [[6, 'Home Lights', 1, 2, 76], [26, 'Night Shift', 1, 2, 96], [27, 'Night Shift', 1, 1, 88], [108, 'Ahead of the Band', 1, 1, 104]]) {
+    const l = LEVELS[fromV5(old)];
+    assert.deepEqual([l.section, l.barsPerChord, l.lead, l.bpm], [section, bars, lead, bpm]);
+  }
+  assert.equal(fromV5(fromV4(24)), fromV5(26));
+  for (let i = 1; i < 109; i++) assert.ok(fromV5(i) >= fromV5(i - 1));
 });

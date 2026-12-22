@@ -92,10 +92,11 @@ export class Song {
     if (lanesChange) { this.forceKeyChange = true; this.repeatLeft = 0; }
   }
 
-  // What the lanes say at a rung, and what the road is made of (a change of
-  // either starts a new key, so there's a HOME chord to read it on)
+  // What the lanes say at a rung, and what the road is made of. A change of
+  // it, or of how fast the harmony moves or gets called, starts a new key:
+  // there's a HOME chord to read the lanes and feel the new tempo on.
   labelsAt(st) { return this.script ? 'numerals' : this.labelMode || st.labelMode || 'numerals'; }
-  roadOf(st) { return `${st.lanes.join()}|${this.labelsAt(st)}`; }
+  roadOf(st) { return [st.lanes.join(), this.labelsAt(st), st.barsPerChord, st.lead].join('|'); }
 
   // Deal the lanes for a new key: always an order you haven't just seen.
   // Home (I) stays first on the left, a fixed point to steer from.

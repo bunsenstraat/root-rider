@@ -54,22 +54,23 @@ stakes, nothing saved to your mastery.
 No game over, no shields. It's practice, not a reflex test: ride as long
 as you like and end the ride from the pause menu to see your results.
 
-Difficulty is a ladder of **109 small rungs** (`js/stages.js`), each changing
-one thing. Within a section the tempo climbs first, ~6 bpm at a time;
-only then does the warning get shorter or the harmony move faster, and
-when it does the tempo drops back down, the way you'd practise a hard
-passage slower.
+Difficulty is a ladder of **166 small rungs** (`js/stages.js`), each changing
+one thing. Within a section the tempo climbs first, 6–8 bpm at a time; only
+then does the warning get shorter or the harmony move faster. When it does,
+the tempo drops a long way, so chords come hardly faster than before (one
+per two bars at 92 bpm → one per bar at 60), and a HOME chord at the new
+tempo lets you settle in.
 
 | Section | Lanes | Rungs |
 |---------|-------|-------|
-| Home Lights | I IV V, then + ii, I6, Vsus | I-IV-V (76→88), then ii joins for ii-V-I, I-ii-V-I, I-IV-ii-V alongside (80→92, then a chord per bar 80→98) |
-| Two-Five Junction | + vi | vi joins: turnarounds and friends. Whole bar's warning (80→104), two beats' (88→100), a chord per bar (84→102) |
-| Night Shift | + iii | progressions play twice; a chord per bar (90→102), then one beat's warning (92→110) |
+| Home Lights | I IV V, then + ii, I6, Vsus | I-IV-V (76→88), then ii joins for ii-V-I, I-ii-V-I, I-IV-ii-V alongside (80→92, then a chord per bar 60→92) |
+| Two-Five Junction | + vi | vi joins: turnarounds and friends. Whole bar's warning (80→104), two beats' (76→100), a chord per bar (60→100) |
+| Night Shift | + iii | progressions play twice; a chord per bar (72→96), then one beat's warning (72→104) |
 | Minor Avenue | i iiø iv V, then + ♭III ♭VI ♭VII | minor keys (HOME is i-6, V is altered): minor ii-V-i, i-iv-V-i, then i-♭VI-iiø-V, i-♭VII-♭VI-V… |
 | Side Streets | I ii IV·iv V ♭VI vi ♭VII | borrowed chords in major: minor plagal (I-iv-I), backdoor ii-V (iv-♭VII-I), I-♭VI-♭VII-I, iiø-V7alt-I… |
 | Detour Drive | I ii iii IV V vi, then + viiø | secondary dominants on familiar lanes: I-VI7-ii-V, II7-V7-I, I-III7-vi, the rhythm bridge III7-VI7-II7-V7; then secondary ii-Vs (iii-VI7-ii, v-I7-IV, vi-II7-V, viiø-III7-vi). Shown by function: V/ii, V/V… |
 | Tritone Tunnel | I ♭II ii V vi, then + ♭III iii IV | ♭II7 for V7 (ii-♭II7-I, I-vi-ii-♭II7), then iii-♭III7-ii-♭II7-I and I-♭III7-ii-♭II7 |
-| Ahead of the Band | I ii iii IV V vi | the piano anticipates by a swung eighth, like a real comper (96→144) |
+| Ahead of the Band | I ii iii IV V vi | the piano anticipates by a swung eighth, like a real comper (80→144) |
 
 From Two-Five Junction on, sections end with **chord-name** rungs, and from
 Night Shift on with **shuffled** ones, starting over with a whole bar to

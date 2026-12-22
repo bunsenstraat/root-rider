@@ -5,7 +5,7 @@ import { Song } from './song.js';
 import { Conductor } from './conductor.js';
 import { Game } from './game.js';
 import { World } from './scene.js';
-import { LEVELS, SECTIONS, describeStep } from './stages.js';
+import { LEVELS, SECTIONS, describeStep, fromV4, fromV5 } from './stages.js';
 import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions, spellChordNote, spellDegree, keyName, laneName, laneRoot } from './theory.js';
 import { TUTORIAL_STAGE, tutorialScript } from './tutorial.js';
 import { sf2Active, sf2Voice, sf2Install, sf2Uninstall, sf2Store, sf2Load, sf2Forget, sf2SelectPreset, sf2Info, SF2_PRESET_STORAGE_KEY } from './soundfont.js';
@@ -31,12 +31,13 @@ if (settings.unlocked !== undefined) {
 }
 // Ladder v2 added three sections before Ahead of the Band (old rungs 29+):
 // move a saved level up there along with them
-if ((settings.ladder || 1) < 5) {
+if ((settings.ladder || 1) < 6) {
   // Saved levels follow the ladder as sections go in:
   // v2: three sections before Ahead of the Band (old rung 29)
   // v3: Detour Drive (9 rungs) before the Tritone Tunnel (rung 47)
   // v4: Home Lights got a rung (ii joins), so everything from rung 6 moves 1
   // v5: chord-name and shuffled rungs at the end of the sections
+  // v6: slower starts (and more rungs) wherever the harmony speeds up
   const shift = (from, by) => {
     if (settings.level >= from) settings.level += by;
     if (settings.peakLevel >= from) settings.peakLevel += by;
@@ -45,10 +46,10 @@ if ((settings.ladder || 1) < 5) {
   if (v < 2) shift(28, 26);
   if (v < 3) shift(46, 9);
   if (v < 4) shift(5, 1);
-  const plain = LEVELS.map((l, i) => i).filter(i => !LEVELS[i].labelMode);
-  settings.level = plain[settings.level] ?? 0;
-  settings.peakLevel = plain[settings.peakLevel] ?? settings.level;
-  settings.ladder = 5;
+  const move = i => fromV5(v < 5 ? fromV4(i) : i);
+  settings.level = move(settings.level || 0);
+  settings.peakLevel = Math.max(settings.level, move(settings.peakLevel || 0));
+  settings.ladder = 6;
   saveSettings();
 }
 // Test hook: ?level=12 (or the old ?stage=) starts on that rung, no warm-up

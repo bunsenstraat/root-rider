@@ -3,7 +3,8 @@
 // Not a few big stages but many small rungs, each changing ONE thing. Within
 // a section the tempo climbs first; only then does the warning get shorter
 // or the harmony move faster — and when the structure gets harder the tempo
-// drops back down, the way you'd practise a hard passage slower. The game
+// drops back a long way, the way you'd practise a hard passage slower: a
+// chord per bar at 60 bpm comes hardly faster than one per two bars at 92. The game
 // moves you up or down a rung from how you're actually doing (game.js), so
 // the ride grows with you.
 //
@@ -61,10 +62,12 @@ export const SECTIONS = {
 import { laneName } from './theory.js';
 
 const rungs = [];
+let group = -1; // one per add(): the rungs that differ only in tempo
 const add = (section, lanes, progs, shape, bpms, extra = {}) => {
+  group++;
   for (const bpm of bpms) {
     rungs.push({
-      section, lanes, progs, bpm, ...shape,
+      section, lanes, progs, bpm, group, ...shape,
       // colours (I6, V7sus4) everywhere after the first Home Lights rungs
       rootInComp: true, ramp: 0, gates: null, keyEvery: 2, colours: lanes.includes(12), ...extra,
     });
@@ -80,8 +83,8 @@ const ANTICIPATED = { barsPerChord: 1, lead: 1 / 3 };
 // called in this key. First chord names in the usual order, then shuffled,
 // starting over with a whole bar to listen (and to find the lane).
 const NAMES = { labelMode: 'names' }, SHUFFLED = { labelMode: 'shuffled' };
-const byName = (section, lanes, progs, extra = {}, top = [80, 88]) => {
-  add(section, lanes, progs, ONE_BAR, [84, 92], { ...extra, ...NAMES });
+const byName = (section, lanes, progs, extra = {}, top = [56, 64, 72, 80, 88]) => {
+  add(section, lanes, progs, ONE_BAR, [72, 80, 88], { ...extra, ...NAMES });
   add(section, lanes, progs, CALL_BAR, [80], { ...extra, ...SHUFFLED, repeats: 1 });
   add(section, lanes, progs, ONE_BAR, top, { ...extra, ...SHUFFLED });
 };
@@ -90,38 +93,52 @@ add('Home Lights', [0, 5, 7], S1, CALL_BAR, [76, 82, 88]);
 // Colour lanes from here: I6 beside I, Vsus beside V
 const HL = [0, 12, 2, 5, 7, 19], TF = [0, 12, 2, 5, 7, 19, 9], NS = [0, 12, 2, 4, 5, 7, 19, 9];
 add('Home Lights', HL, S1b, CALL_BAR, [80, 86, 92]);
-add('Home Lights', HL, S1b, ONE_BAR, [80, 86, 92, 98]);
+add('Home Lights', HL, S1b, ONE_BAR, [60, 68, 76, 84, 92]);
 add('Two-Five Junction', TF, S2, CALL_BAR, [80, 86, 92, 98, 104]);
-add('Two-Five Junction', TF, S2, TWO_BAR_HALF, [88, 94, 100]);
-add('Two-Five Junction', TF, S2, ONE_BAR, [84, 90, 96, 102]);
-add('Two-Five Junction', TF, S2, ONE_BAR, [84, 92], NAMES);
-add('Night Shift', NS, S3, ONE_BAR, [90, 96, 102], { repeats: 2 });
-add('Night Shift', NS, S3, PUSHED, [92, 98, 104, 110], { repeats: 2 });
+add('Two-Five Junction', TF, S2, TWO_BAR_HALF, [76, 84, 92, 100]);
+add('Two-Five Junction', TF, S2, ONE_BAR, [60, 68, 76, 84, 92, 100]);
+add('Two-Five Junction', TF, S2, ONE_BAR, [72, 80, 88], NAMES);
+add('Night Shift', NS, S3, ONE_BAR, [72, 80, 88, 96], { repeats: 2 });
+add('Night Shift', NS, S3, PUSHED, [72, 80, 88, 96, 104], { repeats: 2 });
 byName('Night Shift', NS, S3, { repeats: 2 });
 add('Minor Avenue', [0, 2, 5, 7], M1, CALL_BAR, [80, 88, 96], { labels: MINOR_LABELS });
 add('Minor Avenue', [0, 2, 3, 5, 7, 8, 10], M2, CALL_BAR, [84, 92], { labels: MINOR_LABELS });
-add('Minor Avenue', [0, 2, 3, 5, 7, 8, 10], M2, ONE_BAR, [86, 94, 102], { labels: MINOR_LABELS, repeats: 2 });
-add('Minor Avenue', [0, 2, 3, 5, 7, 8, 10], M2, PUSHED, [92, 100], { labels: MINOR_LABELS, repeats: 2 });
+add('Minor Avenue', [0, 2, 3, 5, 7, 8, 10], M2, ONE_BAR, [60, 68, 76, 84, 92, 100], { labels: MINOR_LABELS, repeats: 2 });
+add('Minor Avenue', [0, 2, 3, 5, 7, 8, 10], M2, PUSHED, [72, 80, 88, 96], { labels: MINOR_LABELS, repeats: 2 });
 byName('Minor Avenue', [0, 2, 3, 5, 7, 8, 10], M2, { labels: MINOR_LABELS, repeats: 2 });
 add('Side Streets', [0, 2, 5, 7, 8, 9, 10], B1, CALL_BAR, [84, 92, 100], { labels: BORROWED_LABELS });
-add('Side Streets', [0, 2, 5, 7, 8, 9, 10], B1, ONE_BAR, [88, 96, 104], { labels: BORROWED_LABELS, repeats: 2 });
-add('Side Streets', [0, 2, 5, 7, 8, 9, 10], B1, PUSHED, [94, 102], { labels: BORROWED_LABELS, repeats: 2 });
+add('Side Streets', [0, 2, 5, 7, 8, 9, 10], B1, ONE_BAR, [64, 72, 80, 88, 96, 104], { labels: BORROWED_LABELS, repeats: 2 });
+add('Side Streets', [0, 2, 5, 7, 8, 9, 10], B1, PUSHED, [72, 80, 88, 96, 104], { labels: BORROWED_LABELS, repeats: 2 });
 byName('Side Streets', [0, 2, 5, 7, 8, 9, 10], B1, { labels: BORROWED_LABELS, repeats: 2 });
 add('Detour Drive', [0, 2, 4, 5, 7, 9], D1, CALL_BAR, [84, 92, 100]);
 add('Detour Drive', [0, 2, 4, 5, 7, 9, 11], D2, CALL_BAR, [88], { labels: { 11: 'viiø' } });
-add('Detour Drive', [0, 2, 4, 5, 7, 9, 11], D2, ONE_BAR, [88, 96, 104], { labels: { 11: 'viiø' }, repeats: 2 });
-add('Detour Drive', [0, 2, 4, 5, 7, 9, 11], D2, PUSHED, [96, 104], { labels: { 11: 'viiø' }, repeats: 2 });
+add('Detour Drive', [0, 2, 4, 5, 7, 9, 11], D2, ONE_BAR, [60, 68, 76, 84, 92, 100], { labels: { 11: 'viiø' }, repeats: 2 });
+add('Detour Drive', [0, 2, 4, 5, 7, 9, 11], D2, PUSHED, [72, 80, 88, 96, 104], { labels: { 11: 'viiø' }, repeats: 2 });
 byName('Detour Drive', [0, 2, 4, 5, 7, 9, 11], D2, { labels: { 11: 'viiø' }, repeats: 2 });
 add('Tritone Tunnel', [0, 1, 2, 7, 9], T1, CALL_BAR, [84, 92]);
 add('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, CALL_BAR, [88]);
-add('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, ONE_BAR, [88, 96, 104], { repeats: 2 });
-add('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, PUSHED, [96, 104], { repeats: 2 });
-byName('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, { repeats: 2 }, [80, 88, 96]);
-add('Ahead of the Band', NS, S3, ANTICIPATED, [96, 102, 108, 114, 120, 128, 136, 144], { repeats: 2, grace: 0.32 });
-byName('Ahead of the Band', NS, S3, { repeats: 2 }, [80, 88, 96]);
-add('Ahead of the Band', NS, S3, PUSHED, [92, 100, 108], { repeats: 2, ...SHUFFLED });
+add('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, ONE_BAR, [60, 68, 76, 84, 92, 100], { repeats: 2 });
+add('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, PUSHED, [72, 80, 88, 96, 104], { repeats: 2 });
+byName('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, { repeats: 2 }, [56, 64, 72, 80, 88, 96]);
+add('Ahead of the Band', NS, S3, ANTICIPATED, [80, 88, 96, 104, 112, 120, 128, 136, 144], { repeats: 2, grace: 0.32 });
+byName('Ahead of the Band', NS, S3, { repeats: 2 }, [56, 64, 72, 80, 88, 96]);
+add('Ahead of the Band', NS, S3, PUSHED, [72, 80, 88, 96, 104], { repeats: 2, ...SHUFFLED });
 
 export const LEVELS = rungs;
+
+// Saved levels from the ladder before the big slow-downs (v5): its tempos,
+// group by group ([shows chord names?, ...bpms]); the groups are the same.
+const V5 = [[0,76,82,88], [0,80,86,92], [0,80,86,92,98], [0,80,86,92,98,104], [0,88,94,100], [0,84,90,96,102], [1,84,92], [0,90,96,102], [0,92,98,104,110], [1,84,92], [1,80], [1,80,88], [0,80,88,96], [0,84,92], [0,86,94,102], [0,92,100], [1,84,92], [1,80], [1,80,88], [0,84,92,100], [0,88,96,104], [0,94,102], [1,84,92], [1,80], [1,80,88], [0,84,92,100], [0,88], [0,88,96,104], [0,96,104], [1,84,92], [1,80], [1,80,88], [0,84,92], [0,88], [0,88,96,104], [0,96,104], [1,84,92], [1,80], [1,80,88,96], [0,96,102,108,114,120,128,136,144], [1,84,92], [1,80], [1,80,88,96], [1,92,100,108]];
+const v5 = V5.flatMap(([names, ...bpms], group) => bpms.map(bpm => ({ names, bpm, group })));
+// v4 had no chord-name rungs
+export const fromV4 = i => v5.indexOf(v5.filter(l => !l.names)[i]);
+// The same place now: that group, at the tempo you had or just below
+export function fromV5(i) {
+  const at = v5[Math.max(0, Math.min(v5.length - 1, i))];
+  const same = LEVELS.map((l, k) => ({ ...l, k })).filter(l => l.group === at.group);
+  return (same.filter(l => l.bpm <= at.bpm).pop() || same[0]).k;
+}
+
 export const STAGES = LEVELS; // older name, used by the song generator
 
 const leadWords = lead => (lead >= 4 ? 'a whole bar early' : lead >= 2 ? 'two beats early' : lead >= 1 ? 'one beat early' : 'a swung eighth early');
@@ -146,7 +163,7 @@ export function describeStep(from, to) {
     return up ? `New lanes: ${added.join(', ')} — more progressions. Tempo ${b.bpm}.` : `Fewer lanes for a bit · ${b.bpm} bpm`;
   }
   if (a.barsPerChord !== b.barsPerChord) {
-    return up ? `One chord per bar now — tempo eased back to ${b.bpm}.` : `Two bars per chord again · ${b.bpm} bpm`;
+    return up ? `One chord per bar now — nice and slow, ${b.bpm} bpm.` : `Two bars per chord again · ${b.bpm} bpm`;
   }
   if (a.lead !== b.lead) {
     return up ? `The piano now plays each chord ${leadWords(b.lead)} — tempo eased back to ${b.bpm}.`
