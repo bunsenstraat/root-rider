@@ -4,6 +4,7 @@
 //
 //   eighth  where the "and" of a beat falls: 2/3 swung, 1/2 straight
 //   touch   how firmly the piano plays, against swing
+//   ghost   how often the bass skips a muted note in before the next one
 //   comp    (bar number) → the piano's hits in a bar [beat, touch], at least
 //           a beat apart; a new chord's own hit comes on top
 //   bass    (bar of this chord, called) → [beat, step] in a bar. Steps are
@@ -21,7 +22,7 @@ export const GROOVES = {
   // A light two-feel: ride with the swung skip, hi-hat foot on 2 and 4, a
   // feathered kick, the odd snare comment
   swing: {
-    eighth: SWUNG, touch: 1,
+    eighth: SWUNG, touch: 1, ghost: 0.12,
     comp: () => [[0, 0.62], [1 + SWUNG, 0.5]],
     bass: () => [[0, 'root'], [2, 'root']],
     drums(n, hit, { pocket, rng }) {
@@ -37,7 +38,7 @@ export const GROOVES = {
 
   // In four: the bass walks up the chord and back down, the ride digs in
   walk: {
-    eighth: SWUNG, touch: 0.95,
+    eighth: SWUNG, touch: 0.95, ghost: 0.22,
     comp: () => [[0, 0.55], [1 + SWUNG, 0.5]],
     bass: (bar, called) => (called ? [[0, 'root'], [1, 'low5'], [2, 'root'], [3, 'low5']]
       : bar % 2 ? [[0, 'octave'], [1, 'seventh'], [2, 'fifth'], [3, 'third']]

@@ -3,17 +3,19 @@
 // The approach comes from NoteChaser: render each instrument once into
 // AudioBuffers (offline, off the main thread), then play them back
 // scheduled on the audio clock, never on timers. Piano: additive partials
-// with string inharmonicity plus a hammer thump. Bass: a plucked string
-// (Karplus-Strong) with a sine under it for weight. Drums: synthesised kit.
+// with string inharmonicity plus a hammer thump. Bass: a modelled
+// upright (upright.js). Drums: synthesised kit.
 //
 // Mix: piano / bass / drums buses → master → safety limiter.
 
 const SAMPLE_ANCHORS = [36, 48, 60, 72, 84];
-const BASS_ANCHORS = [28, 32, 36, 40, 44, 48, 52];
+const BASS_ANCHORS = [28, 31, 34, 37, 40, 43, 46, 49, 52, 55, 58];
+const BASS_RATE = 24000; // plenty: there's nothing above 3 kHz
 
 import { playChord, brightness, attackTime } from './touch.js';
+import { renderUpright, renderGhost } from './upright.js';
 
-export const BASS_LEVEL = 0.26; // bus level at 100 %: ~6 dB under the piano by loudness (measured)
+export const BASS_LEVEL = 0.185; // bus level at 100 %: ~6 dB under the piano by loudness (measured)
 
 export const midiToFreq = m => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -21,7 +23,9 @@ class Audio {
   constructor() {
     this.ctx = null;
     this.piano = new Map();   // anchor -> buffer
-    this.bassBank = new Map(); // anchor -> { buf, freq }
+    this.bassBank = new Map(); // anchor -> { soft: [takes], firm: [takes] }
+    this.bassTake = 0;
+    this.ghosts = [];
     this.drums = {};
     this.ready = null;
     this.pianoTouch = 0;   // the player's Piano touch slider: −1 soft … 1 firm
@@ -66,6 +70,7 @@ class Audio {
     const send = (src, amt) => { const g = ctx.createGain(); g.gain.value = amt; src.connect(g); g.connect(this.verb); };
     send(this.pianoBus, 0.5);
     send(this.drumBus, 0.25);
+    send(this.bassBus, 0.12); // the same room, no more: low end gets muddy
 
     this.attachResumeGuards();
     this.ready = this.renderAll();
@@ -111,7 +116,11 @@ class Audio {
   // ── RENDERING ──
   async renderAll() {
     const sr = this.ctx.sampleRate;
-    for (const a of BASS_ANCHORS) this.bassBank.set(a, this.renderBass(a, sr));
+    for (const a of BASS_ANCHORS) {
+      this.bassBank.set(a, { soft: [this.takeBass(a, 0.35)], firm: [this.takeBass(a, 0.85)] });
+      if (this.bassBank.size % 4 === 0) await new Promise(done => setTimeout(done)); // let the page breathe
+    }
+    this.ghosts = [0, 1, 2].map(() => this.keepBass(renderGhost({ sr: BASS_RATE })));
     const drumJobs = {
       kick: () => this.renderKick(sr),
       ride: () => this.renderRide(sr, false),
@@ -132,6 +141,17 @@ class Audio {
     for (const [k, f] of Object.entries(drumJobs)) this.drums[k] = await f();
     const order = [...SAMPLE_ANCHORS].sort((a, b) => Math.abs(a - 60) - Math.abs(b - 60));
     for (const a of order) this.piano.set(a, await this.renderPiano(a, sr));
+    this.moreTakes(); // not awaited: you can play already
+  }
+
+  keepBass(d) { const b = this.ctx.createBuffer(1, d.length, BASS_RATE); b.copyToChannel(d, 0); return b; }
+  takeBass(midi, firm) { return this.keepBass(renderUpright({ freq: midiToFreq(midi), sr: BASS_RATE, firm })); }
+  // Second takes of every bass note, a little at a time in the background
+  async moreTakes() {
+    for (const [a, takes] of this.bassBank) for (const [k, firm] of [['firm', 0.85], ['soft', 0.35]]) {
+      await new Promise(done => setTimeout(done, 80));
+      takes[k].push(this.takeBass(a, firm));
+    }
   }
 
   // A vibraphone-ish chime for the bonuses: two partials, struck softly
@@ -237,42 +257,6 @@ class Audio {
     ns.connect(bp); bp.connect(ng); ng.connect(out);
     ns.start(0);
     return this.normalise(await oac.startRendering());
-  }
-
-  // Bass: Karplus-Strong plucked string, warmed with a one-pole low-pass,
-  // with a decaying sine at the fundamental for weight. Computed directly.
-  renderBass(midi, sr) {
-    const target = midiToFreq(midi);
-    const N = Math.max(2, Math.round(sr / target - 0.5));
-    const freq = sr / (N + 0.5); // what the loop actually plays
-    const dur = 2.6;
-    const n = Math.floor(sr * dur);
-    const buf = this.ctx.createBuffer(1, n, sr);
-    const d = buf.getChannelData(0);
-    // Excitation: soft noise burst, smoothed (a finger, not a pick)
-    const ring = new Float32Array(N + 1);
-    let s = 0;
-    for (let i = 0; i <= N; i++) { s += 0.5 * ((Math.random() * 2 - 1) - s); ring[i] = s; }
-    let idx = 0, lp = 0;
-    // Loss per trip round the string, for a ~1.3 s ring-out: a plucked
-    // upright decays; it doesn't drone (0.9965 per period rang for seconds)
-    const decay = Math.exp(Math.log(0.001) / (1.3 * freq));
-    for (let i = 0; i < n; i++) {
-      const cur = ring[idx];
-      const next = ring[(idx + 1) % (N + 1)];
-      const v = decay * 0.5 * (cur + next);
-      ring[idx] = v;
-      idx = (idx + 1) % (N + 1);
-      lp += 0.55 * (cur - lp);
-      const t = i / sr;
-      // Weight underneath, plus a little 2nd harmonic: a phone speaker can't
-      // play the fundamental, but hears the pitch from the overtones
-      const sine = Math.sin(2 * Math.PI * freq * t) * Math.exp(-t * 1.6) * 0.28
-        + Math.sin(4 * Math.PI * freq * t) * Math.exp(-t * 3) * 0.14;
-      const env = Math.min(1, i / (sr * 0.004));
-      d[i] = (lp * 1.1 + sine) * env;
-    }
-    return { buf: this.normalise(buf, 0.9), freq };
   }
 
   async offline(dur, sr, build, channels = 1) {
@@ -540,11 +524,18 @@ class Audio {
     }
   }
 
-  bass(midi, when, dur, level = 0.9) {
+  // firm: how hard the finger digs in (0–1). Never the same take twice in a
+  // row, never quite the same level or pitch: hands, not a machine
+  bass(midi, when, dur, level = 0.9, firm = 0.8) {
     let best = BASS_ANCHORS[0];
     for (const a of BASS_ANCHORS) if (Math.abs(midi - a) < Math.abs(midi - best)) best = a;
-    const { buf, freq } = this.bassBank.get(best);
-    return this.playBuffer(buf, when, { rate: midiToFreq(midi) / freq, level, dur, bus: this.bassBus });
+    const takes = this.bassBank.get(best)[firm + (Math.random() - 0.5) * 0.3 > 0.6 ? 'firm' : 'soft'];
+    const buf = takes[this.bassTake = (this.bassTake + 1) % takes.length];
+    const rate = Math.pow(2, (midi - best + (Math.random() - 0.5) * 0.07) / 12);
+    return this.playBuffer(buf, when, { rate, level: level * (0.94 + Math.random() * 0.12), dur, bus: this.bassBus });
+  }
+  bassGhost(when, level = 0.5) {
+    this.playBuffer(this.ghosts[Math.floor(Math.random() * this.ghosts.length)], when, { level, bus: this.bassBus });
   }
 }
 

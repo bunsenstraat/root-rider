@@ -122,8 +122,16 @@ export class Conductor {
 
   playBass(ev, deg, when) {
     const midi = this.bassNote(ev, deg);
-    const dur = ev.dur * this.song.spbAt(ev.beat);
-    const voice = audio.bass(midi, when, dur, ev.first ? 0.95 : 0.8);
+    const spb = this.song.spbAt(ev.beat);
+    let len = ev.dur;
+    // Now and then a ghost note skips in before the next one, as players do
+    const { ghost, eighth } = grooveOf(ev.owner.phrase.effect);
+    if (ghost && !this.song.script && Math.random() < ghost) {
+      len = Math.ceil(ev.dur) - 1 + eighth;
+      audio.bassGhost(when + len * spb, 0.4);
+    }
+    const dur = len * spb;
+    const voice = audio.bass(midi, when, dur, ev.first ? 0.95 : 0.8, ev.first ? 0.9 : 0.6);
     this.liveBass = { voice, ev, midi, at: when, deg };
     this.bassLog.push({ at: when, deg, gate: ev.gate, beat: ev.beat });
   }
@@ -143,7 +151,7 @@ export class Conductor {
     const level = lb.ev.first ? 0.95 : 0.8;
     if (lb.at > now + 0.003) {
       lb.voice.cancel();
-      const voice = audio.bass(midi, lb.at, total, level);
+      const voice = audio.bass(midi, lb.at, total, level, lb.ev.first ? 0.9 : 0.6);
       this.liveBass = { voice, ev: lb.ev, midi, at: lb.at, deg };
       const logged = this.bassLog.find(x => x.at === lb.at);
       if (logged) logged.deg = deg;
@@ -153,7 +161,7 @@ export class Conductor {
     lb.voice.stop(now);
     const remaining = total - (now - lb.at);
     if (remaining < 0.15) return;
-    const voice = audio.bass(midi, now, remaining, level);
+    const voice = audio.bass(midi, now, remaining, level, 0.4);
     this.liveBass = { voice, ev: lb.ev, midi, at: now, deg };
     this.bassLog.push({ at: now, deg, gate: lb.ev.gate, beat: lb.ev.beat, slide: true });
   }

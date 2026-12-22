@@ -208,12 +208,11 @@ npm test
   the bass drag. Steering after a bass note was scheduled re-aims it on the
   same beat; steering just after it started slides it.
 - `js/audio.js` — instruments rendered once into buffers (NoteChaser's piano
-  recipe; Karplus-Strong bass; synthesised drum kit), small reverb, limiter.
+  recipe; synthesised drum kit), small reverb, limiter.
   Mix: the piano leads (it's the question), the bass sits ~6 dB under it by
   loudness (and a *Bass volume* slider on the title and pause screens lets
-  you set it for headphones vs. phone speaker), drums under both; bass notes
-  ring out in ~1.3 s like a plucked upright; the bass carries a 2nd harmonic so phone speakers can
-  render its pitch.
+  you set it for headphones vs. phone speaker), drums under both; the bass has
+  enough overtones for a phone speaker to render its pitch.
   Judging and visuals follow the *heard* time (`getOutputTimestamp`), so
   output latency doesn't count against you.
 - `js/game.js` — lanes, judging (with a ~200 ms grace for late fixes), score,
@@ -225,6 +224,9 @@ npm test
   modes: auto / wrong / guided / late / solo).
 - `js/theory.js`, `js/stages.js` — progressions, the A/B/C position
   voice-leading planner, stage definitions.
+- `js/upright.js` — the bass: a modelled double bass (finger, string, wooden
+  body), several takes of every note, soft and firm. Tuned against a
+  sampled one: overtones, attack and decay.
 - `js/touch.js` — the pianist's hands: velocity, tone and timing of each note
   of a chord. New chords land around velocity 78, off-beats around 57; the
   top note sings, the inner ones sit back, no two hits are quite alike. The

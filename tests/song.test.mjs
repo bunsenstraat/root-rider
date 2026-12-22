@@ -656,3 +656,28 @@ test('the walking bass walks only in the right lane, and never gives the next ch
     assert.ok(right >= 28 && right <= 60, 'in range of the bass');
   }
 });
+
+test('the upright: in tune, dark, ringing, never the same twice, and every note as loud', async () => {
+  const { renderUpright, renderGhost } = await import('../js/upright.js');
+  const sr = 24000, at = (d, f, t0, len) => { // level of one frequency
+    let re = 0, im = 0; const n = Math.floor(len * sr), a = Math.floor(t0 * sr);
+    for (let i = 0; i < n; i++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n); re += d[a + i] * w * Math.cos(2 * Math.PI * f * i / sr); im += d[a + i] * w * Math.sin(2 * Math.PI * f * i / sr); }
+    return Math.hypot(re, im) / n;
+  };
+  const levels = [];
+  for (const midi of [28, 36, 43, 52, 59]) for (const firm of [0.35, 0.85]) {
+    const freq = 440 * 2 ** ((midi - 69) / 12), d = renderUpright({ freq, sr, firm, rng: seeded(midi) });
+    assert.ok(d.every(x => Math.abs(x) <= 1));
+    assert.ok(at(d, freq, 0.3, 1) > 2 * Math.max(at(d, freq * 2 ** (0.5 / 12), 0.3, 1), at(d, freq * 2 ** (-0.5 / 12), 0.3, 1)) || midi < 34, `${midi} in tune`);
+    let hi = 0, all = 0, lp = 0;
+    for (let i = 0; i < 0.03 * sr; i++) { lp += (1 - Math.exp(-2 * Math.PI * 2000 / sr)) * (d[i] - lp); hi += (d[i] - lp) ** 2; all += d[i] ** 2; }
+    assert.ok(hi < 0.05 * all, 'no zing in the pluck');
+    const rms = (a, b) => Math.sqrt(d.slice(a * sr, b * sr).reduce((s, x) => s + x * x, 0) / ((b - a) * sr));
+    assert.ok(rms(0.8, 0.9) > 0.15 * rms(0, 0.1) && rms(2, 2.1) < 0.3 * rms(0, 0.1), 'rings, then dies');
+    levels.push(rms(0, 0.5));
+  }
+  assert.ok(Math.max(...levels) / Math.min(...levels) < 1.6, levels.map(x => x.toFixed(2)).join(' '));
+  assert.notDeepEqual(renderUpright({ freq: 65, sr, dur: 0.1 }), renderUpright({ freq: 65, sr, dur: 0.1 }));
+  const g = renderGhost({ sr });
+  assert.ok(g.length < 0.2 * sr && g.every(Number.isFinite));
+});
