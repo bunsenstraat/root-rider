@@ -227,7 +227,6 @@ $('endBtn').onclick = () => {
   showResults();
 };
 $('resumeBtn').onclick = () => resume();
-$('pauseBtn').onclick = () => pause();
 $('calBtn').onclick = () => openCalib();
 
 function toTitle() {
@@ -552,7 +551,6 @@ function toggleKeys() {
   $('keysBtn').blur(); // or Space would press it again
 }
 foldKeys(!!settings.keysFolded);
-$('keysBtn').onclick = toggleKeys;
 
 function showChordCard(g, result) {
   const card = $('chordCard');
@@ -671,7 +669,7 @@ const hop = () => { if (game && game.extras) game.extras.hop(); };
 $('touch').addEventListener('pointerdown', e => {
   if (state === 'calib') { calTap(); return; }
   if (state !== 'playing' || !game) return;
-  ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, hopped: false };
+  ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, at: performance.now(), moved: false, hopped: false };
   $('touch').setPointerCapture(e.pointerId);
 });
 $('touch').addEventListener('pointermove', e => {
@@ -690,8 +688,10 @@ $('touch').addEventListener('pointermove', e => {
 });
 $('touch').addEventListener('pointerup', e => {
   if (!ptr || e.pointerId !== ptr.id) return;
-  // Up in the sky there's no lane to tap, only buttons to miss
-  if (!ptr.moved && game && state === 'playing' && e.clientY > innerHeight * 0.3) {
+  // A short tap, on the road: a thumb that was resting there isn't one, and
+  // up in the sky there's no lane to tap, only buttons to miss
+  const tap = !ptr.moved && performance.now() - ptr.at < 400 && e.clientY > innerHeight * 0.3;
+  if (tap && game && state === 'playing') {
     const xs = world.laneScreenXs();
     let best = 0;
     xs.forEach((x, i) => { if (Math.abs(x - e.clientX) < Math.abs(xs[best] - e.clientX)) best = i; });
@@ -700,6 +700,19 @@ $('touch').addEventListener('pointerup', e => {
   ptr = null;
 });
 $('touch').addEventListener('pointercancel', () => { ptr = null; });
+
+// Buttons you press while riding. With a thumb on the road, a second finger
+// gets no click from the browser, so they go by the finger itself; and
+// whatever the thumb was doing doesn't count as a tap any more.
+function onPress(btn, fn) {
+  let pressed = -Infinity;
+  btn.addEventListener('pointerdown', () => { if (ptr) ptr.moved = true; });
+  btn.addEventListener('pointerup', e => { if (e.button === 0) { pressed = performance.now(); fn(); } });
+  // From a keyboard or a screen reader there's only the click
+  btn.addEventListener('click', () => { if (performance.now() - pressed > 600) fn(); });
+}
+onPress($('pauseBtn'), pause);
+onPress($('keysBtn'), toggleKeys);
 
 document.addEventListener('keydown', e => {
   if (state === 'calib' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); calTap(); return; }

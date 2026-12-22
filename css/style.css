@@ -23,7 +23,7 @@ button.primary {
   padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 0 calc(14px + env(safe-area-inset-left));
   pointer-events: none; text-shadow: 0 0 10px rgba(140,100,255,0.9);
 }
-#hud button { pointer-events: auto; padding: 0.35em 0.8em; font-size: 0.9rem; margin-top: 6px; position: relative; }
+#hud button { pointer-events: auto; touch-action: none; padding: 0.35em 0.8em; font-size: 0.9rem; margin-top: 6px; position: relative; }
 #hud button::after { content: ''; position: absolute; inset: -10px -3px -14px; } /* finger-sized */
 #score { font-size: 1.7rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 #combo { font-size: 0.95rem; opacity: 0.9; white-space: nowrap; }
