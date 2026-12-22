@@ -8,6 +8,7 @@
 
 import { SCALE_DEGREES, laneRoot } from './theory.js';
 import { Energy } from './energy.js';
+import { Ears } from './ears.js';
 
 const GRACE_SEC = 0.2;
 
@@ -21,7 +22,8 @@ const WINDOW = 8, FAST = 6, FAST_SLOW = 4, UP = 0.9, DOWN = 0.65;
 export class Game {
   // adaptive: the coach moves you up and down the ladder
   // scoreMult: hard mode pays more
-  constructor({ song, conductor, bot = null, adaptive = false, scoreMult = 1, onEvent = () => {} }) {
+  // ears: how well you know each chord, kept between rides (ears.js)
+  constructor({ song, conductor, bot = null, adaptive = false, scoreMult = 1, ears = {}, onEvent = () => {} }) {
     this.song = song;
     this.adaptive = adaptive;
     this.target = song.stageIdx; // the rung the coach has asked for
@@ -43,6 +45,9 @@ export class Game {
     this.stage = song.stageIdx;
     this.stats = { hit: 0, ahead: 0, late: 0, near: 0, miss: 0, byDeg: {}, confusions: {} };
     this.lastBeat = 0;
+    this.ears = new Ears(ears);
+    song.need = key => this.ears.need(key);
+    this.holds = 0; // times in a row that a new chord had to wait
     this.energy = new Energy(); // null in the tutorial
     this.extras = null; // the arcade bits, if they're on (extras.js)
   }
@@ -186,6 +191,7 @@ export class Game {
       if (result !== 'near') this.combo++; // the run holds, but doesn't grow
       this.bestCombo = Math.max(this.bestCombo, this.combo);
     }
+    if (!g.tut && g.mult === 1) this.ears.heard(g, result);
     this.onEvent('judge', { gate: g, result, got, points });
     if (this.adaptive) this.coach(g, result);
   }
@@ -215,6 +221,12 @@ export class Game {
     const to = Math.max(0, Math.min(this.song.stages.length - 1, this.target + dir));
     if (to === this.target) { this.onEvent('steady', { top: dir > 0 }); return; }
     const from = this.target;
+    // Something new has to wait until what's here sits — but not forever
+    if (dir > 0) {
+      const next = this.song.stages[to], shaky = next.news && next.group !== this.song.stages[from].group && this.ears.shaky(this.song.stages[from]);
+      if (shaky && this.holds < 3) { this.holds++; this.onEvent('steady', { shaky }); return; }
+    }
+    this.holds = 0;
     this.target = to;
     if (this.conductor.changeLevel) this.conductor.changeLevel(to);
     else this.song.setLevel(to);

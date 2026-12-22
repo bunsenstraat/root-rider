@@ -6,8 +6,8 @@ import { Conductor } from './conductor.js';
 import { Game } from './game.js';
 import { Extras } from './extras.js';
 import { World } from './scene.js';
-import { LEVELS, SECTIONS, describeStep, fromV4, fromV5 } from './stages.js';
-import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions, spellChordNote, spellDegree, keyName, laneName, laneRoot, TELLTALE, hasTwin } from './theory.js';
+import { LEVELS, SECTIONS, describeStep, fromV4, fromV5, fromV6 } from './stages.js';
+import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions, spellChordNote, spellDegree, keyName, laneName, laneRoot, TELLTALE, hasTwin, romanFor } from './theory.js';
 import { TUTORIAL_STAGE, tutorialScript } from './tutorial.js';
 import { sf2Active, sf2Voice, sf2Install, sf2Uninstall, sf2Store, sf2Load, sf2Forget, sf2SelectPreset, sf2Info, sf2Layers, SF2_PRESET_STORAGE_KEY } from './soundfont.js';
 
@@ -32,13 +32,14 @@ if (settings.unlocked !== undefined) {
 }
 // Ladder v2 added three sections before Ahead of the Band (old rungs 29+):
 // move a saved level up there along with them
-if ((settings.ladder || 1) < 6) {
+if ((settings.ladder || 1) < 7) {
   // Saved levels follow the ladder as sections go in:
   // v2: three sections before Ahead of the Band (old rung 29)
   // v3: Detour Drive (9 rungs) before the Tritone Tunnel (rung 47)
   // v4: Home Lights got a rung (ii joins), so everything from rung 6 moves 1
   // v5: chord-name and shuffled rungs at the end of the sections
   // v6: slower starts (and more rungs) wherever the harmony speeds up
+  // v7: new chords one at a time
   const shift = (from, by) => {
     if (settings.level >= from) settings.level += by;
     if (settings.peakLevel >= from) settings.peakLevel += by;
@@ -47,10 +48,10 @@ if ((settings.ladder || 1) < 6) {
   if (v < 2) shift(28, 26);
   if (v < 3) shift(46, 9);
   if (v < 4) shift(5, 1);
-  const move = i => fromV5(v < 5 ? fromV4(i) : i);
+  const move = i => fromV6(v > 5 ? i : fromV5(v < 5 ? fromV4(i) : i));
   settings.level = move(settings.level || 0);
   settings.peakLevel = Math.max(settings.level, move(settings.peakLevel || 0));
-  settings.ladder = 6;
+  settings.ladder = 7;
   saveSettings();
 }
 // Test hook: ?level=12 (or the old ?stage=) starts on that rung, no warm-up
@@ -269,7 +270,7 @@ async function startRide(stageIdx, { tutorial: tut = false, picked: pick = false
     ? new Song({ stages: [TUTORIAL_STAGE], script })
     : new Song({ startStage: stageIdx, rootless: !!settings.rootless, labelMode: settings.labelMode || null });
   conductor = new Conductor(song, { getDegree: ev => (game.extras ? game.extras.bassLane(ev) : game.deg), calib: settings.calib });
-  game = new Game({ song, conductor, bot: BOT, adaptive: !tutorial && forcedLevel === null || params.has('adaptive'), scoreMult: !tutorial && settings.rootless ? 1.5 : 1, onEvent });
+  game = new Game({ song, conductor, bot: BOT, adaptive: !tutorial && forcedLevel === null || params.has('adaptive'), scoreMult: !tutorial && settings.rootless ? 1.5 : 1, ears: BOT ? {} : (settings.ears = settings.ears || {}), onEvent });
   if (!tutorial && settings.bonuses !== false) {
     settings.met = settings.met || {};
     game.extras = new Extras({ song, game, conductor, onEvent: onExtra, seen: settings.met, bot: BOT });
@@ -379,9 +380,11 @@ function onEvent(type, data) {
     showSign(data.to > data.from ? 'Sounding good — <b>a step up</b> is coming' : 'Let’s take it <b>a bit easier</b> for a while');
     updateHud();
   } else if (type === 'steady') {
+    if (data.shaky) showSign(`Sounding good! A bit more <b>${romanFor(laneRoot(data.shaky[0]), data.shaky[1])}${data.shaky[1] === '7' && data.shaky[0] !== 7 ? '7' : ''}</b> first, then <b>something new</b>`);
     if (data.top) showSign('<b>Top of the ladder.</b> Keep riding!');
     updateHud();
   } else if (type === 'phrase') {
+    if (!BOT && !tutorial) saveSettings(); // what your ears know by now
     const p = data.gate.phrase;
     showSign(p.willRepeat
       ? `That was <b>${p.name}</b> — once more, ride ahead of it`

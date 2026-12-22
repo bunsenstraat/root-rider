@@ -62,6 +62,8 @@ export const PROGRESSIONS = {
   'I-iii-IV-V': [[0, 'Maj7'], [4, 'm7'], [5, 'Maj7'], [7, '7']],
 
   // Minor keys (the tonic is a -6, the dominant altered)
+  'i-V-i':           [[0, 'm6'], [7, '7alt'], [0, 'm6']],
+  'i-iv-i':          [[0, 'm6'], [5, 'm7'], [0, 'm6']],
   'Minor ii-V-i':    [[2, 'm7b5'], [7, '7alt'], [0, 'm6']],
   'i-iv-V-i':        [[0, 'm6'], [5, 'm7'], [7, '7alt'], [0, 'm6']],
   'iiø-V-i-iv':      [[2, 'm7b5'], [7, '7alt'], [0, 'm6'], [5, 'm7']],
@@ -104,14 +106,15 @@ export const PROGRESSIONS = {
 };
 
 // Progressions in a minor key (the rest are in major)
-export const MINOR_PROGS = new Set(['Minor ii-V-i', 'i-iv-V-i', 'iiø-V-i-iv', 'i-♭VI-iiø-V', 'i-♭VII-♭VI-V', 'i-iv-♭VII-♭III', 'iiø-V-i-♭VI']);
+export const MINOR_PROGS = new Set(['i-V-i', 'i-iv-i', 'Minor ii-V-i', 'i-iv-V-i', 'iiø-V-i-iv', 'i-♭VI-iiø-V', 'i-♭VII-♭VI-V', 'i-iv-♭VII-♭III', 'iiø-V-i-♭VI']);
 
 // Colours: the tonic sometimes as I6, the dominant sometimes as V7sus4 —
 // same roots, so same lanes, but C6 shares its notes with Am7 and G7sus4
-// sounds like F over G: the ear has to find the real root. `rng` decides.
-export function colourChord(degree, quality, rng) {
-  if (degree === 0 && quality === 'Maj7' && rng() < 0.4) return '6';
-  if (degree === 7 && quality === '7' && rng() < 0.35) return '7sus4';
+// sounds like F over G: the ear has to find the real root. Only where they
+// have a lane; `rng` decides, against chance(lane).
+export function colourChord(degree, quality, rng, lanes, chance = () => 0.35) {
+  if (degree === 0 && quality === 'Maj7' && lanes.includes(12) && rng() < chance(12)) return '6';
+  if (degree === 7 && quality === '7' && lanes.includes(19) && rng() < chance(19)) return '7sus4';
   return quality;
 }
 

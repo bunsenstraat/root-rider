@@ -31,6 +31,8 @@ export const EFFECTS = {
   walk: { phrases: 2, mult: 1 }, parade: { phrases: 2, mult: 1 }, samba: { phrases: 2, mult: 1 }, lofi: { phrases: 2, mult: 1 },
   rootless: { phrases: 2, mult: 1.5 }, guide: { phrases: 2, mult: 2 },
 };
+// A chord as the ear knows it, whatever the key
+export const chordKey = (lane, quality, minor) => `${minor ? 'm' : ''}${lane}:${quality}`;
 export const STYLES = ['bossa', 'walk', 'parade', 'samba', 'lofi'];
 export const MAX_DOUBLE_BPM = 208;
 
@@ -65,6 +67,7 @@ export class Song {
     this.nextGate = 4;          // one bar of count-in first
     this.prevVoicing = null;    // { v, chord }: the last voicing, so phrases join smoothly
     this.lastProg = null;
+    this.need = () => 0; // (chord key) → 0–1: how much practice it could use (game.js)
     this.open = null;           // newest chord: its end isn't known yet
     this.forceKeyChange = true; // every stage starts with a home chord
     this.firstPhrase = true;
@@ -118,6 +121,16 @@ export class Song {
   suits(style) {
     const [lo, hi] = grooveOf(style).bpm || [0, Infinity], { bpm } = this.stages[this.stageIdx];
     return bpm >= lo && bpm <= hi;
+  }
+
+  // Any of them, but more often one with something new in it, or with a chord
+  // that could use the practice
+  pickProg(pool, st) {
+    const weight = p => 1 + (st.fresh && st.fresh.includes(p) ? 1.5 : 0)
+      + 1.5 * Math.max(...PROGRESSIONS[p].map(([d, q]) => this.need(chordKey(d, q, MINOR_PROGS.has(p)))));
+    const w = pool.map(weight);
+    let x = this.rng() * w.reduce((a, b) => a + b, 0);
+    return pool[Math.max(0, w.findIndex(v => (x -= v) < 0))];
   }
 
   // The phrase the band is playing at a beat (its groove, its effect)
@@ -230,7 +243,7 @@ export class Song {
       this.lastProg = progName;
     } else if (!repeat) {
       const pool = st.progs.length > 1 ? st.progs.filter(p => p !== this.lastProg) : st.progs;
-      progName = this.pick(pool);
+      progName = this.pickProg(pool, st);
       this.lastProg = progName;
     }
 
@@ -241,8 +254,9 @@ export class Song {
     // In major keys from the colours rung on, the tonic is sometimes I6 and
     // the dominant V7sus4 (a repeat keeps its first pass's colours)
     const colours = st.colours && !minor && !spec;
+    const chance = lane => (st.fresh && st.fresh.includes(lane) ? 0.5 : 0.33) + 0.15 * this.need(chordKey(lane, COLOUR_QUALITY[lane], false));
     PROGRESSIONS[progName].forEach(([deg, q], i) => {
-      const quality = repeat && this.lastColours ? this.lastColours[i] : colours ? colourChord(deg, q, this.rng) : q;
+      const quality = repeat && this.lastColours ? this.lastColours[i] : colours ? colourChord(deg, q, this.rng, st.lanes, chance) : q;
       chords.push({ deg, q: quality, free: false });
     });
     this.lastColours = chords.filter(c => !c.free).map(c => c.q);

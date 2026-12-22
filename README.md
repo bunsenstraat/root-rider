@@ -90,42 +90,52 @@ doesn't look at any of it.
 No game over, no shields. It's practice, not a reflex test: ride as long
 as you like and end the ride from the pause menu to see your results.
 
-Difficulty is a ladder of **166 small rungs** (`js/stages.js`), each changing
+Difficulty is a ladder of **208 small rungs** (`js/stages.js`), each changing
 one thing. Within a section the tempo climbs first, 6–8 bpm at a time; only
 then does the warning get shorter or the harmony move faster. When it does,
 the tempo drops a long way, so chords come hardly faster than before (one
 per two bars at 92 bpm → one per bar at 60), and a HOME chord at the new
 tempo lets you settle in.
 
-| Section | Lanes | Rungs |
-|---------|-------|-------|
-| Home Lights | I IV V, then + ii, I6, Vsus | I-IV-V (76→88), then ii joins for ii-V-I, I-ii-V-I, I-IV-ii-V alongside (80→92, then a chord per bar 60→92) |
-| Two-Five Junction | + vi | vi joins: turnarounds and friends. Whole bar's warning (80→104), two beats' (76→100), a chord per bar (60→100) |
-| Night Shift | + iii | progressions play twice; a chord per bar (72→96), then one beat's warning (72→104) |
-| Minor Avenue | i iiø iv V, then + ♭III ♭VI ♭VII | minor keys (HOME is i-6, V is altered): minor ii-V-i, i-iv-V-i, then i-♭VI-iiø-V, i-♭VII-♭VI-V… |
-| Side Streets | I ii IV·iv V ♭VI vi ♭VII | borrowed chords in major: minor plagal (I-iv-I), backdoor ii-V (iv-♭VII-I), I-♭VI-♭VII-I, iiø-V7alt-I… |
-| Detour Drive | I ii iii IV V vi, then + viiø | secondary dominants on familiar lanes: I-VI7-ii-V, II7-V7-I, I-III7-vi, the rhythm bridge III7-VI7-II7-V7; then secondary ii-Vs (iii-VI7-ii, v-I7-IV, vi-II7-V, viiø-III7-vi). Shown by function: V/ii, V/V… |
-| Tritone Tunnel | I ♭II ii V vi, then + ♭III iii IV | ♭II7 for V7 (ii-♭II7-I, I-vi-ii-♭II7), then iii-♭III7-ii-♭II7-I and I-♭III7-ii-♭II7 |
-| Ahead of the Band | I ii iii IV V vi | the piano anticipates by a swung eighth, like a real comper (80→144) |
+New chords come **one at a time**, slowly, with a whole bar to listen, among
+chords you know, and the newcomer comes round more often at first.
+Lookalikes keep their distance: I6 has the notes of vi7, and Vsus sounds
+like IV over V.
+
+| Section | New, in this order |
+|---------|--------------------|
+| Home Lights | I IV V · ii (ii-V-I) · I6 |
+| Two-Five Junction | vi (turnarounds) · Vsus |
+| Night Shift | iii · progressions play twice, then one beat's warning |
+| Minor Avenue | i iv V · iiø (minor ii-V-i) · ♭VI · ♭VII · ♭III |
+| Side Streets | iv (minor plagal) · the minor ii-V landing in major · ♭VII (backdoor) · ♭VI |
+| Detour Drive | II7 · VI7 · III7 (rhythm bridge) · I7 · ii-Vs into ii and IV · viiø (ii-V into vi). Shown by function: V/ii, V/V… |
+| Tritone Tunnel | ♭II7 for V7 · ♭III7 for VI7 · iii-♭III7-ii-♭II7-I |
+| Ahead of the Band | nothing new: the piano anticipates by a swung eighth, like a real comper (80→144) |
 
 From Two-Five Junction on, sections end with **chord-name** rungs, and from
 Night Shift on with **shuffled** ones, starting over with a whole bar to
 listen.
 
-**Colours get their own lanes:** from Home Lights' ii step on (and in
-Two-Five Junction, Night Shift and Ahead of the Band), the tonic is
-sometimes **I6** and the dominant **V7sus4**, each with a lane right next
+**Colours get their own lanes:** in the major-key sections without borrowed
+chords the tonic is sometimes **I6** (from the end of Home Lights) and the
+dominant **V7sus4** (from halfway Two-Five Junction), each with a lane right next
 to I and V: `I · I6 · ii · IV · V · Vsus`. Your bass note is the same
-either way, but only the lane of the colour you heard counts, so you
+either way, so the other colour is half right, and you
 learn to tell Imaj7 from I6 (which has the notes of vi7) and V7 from
 V7sus4 (which sounds like IV over V). (ii's 7th holds into the sus4; the sus chord's ♭7 falls into I.)
 
 **The coach** (`js/game.js`) watches your last chords at the current rung
-(the dots in the top right; a root counts 1, LATE ½, a miss 0):
+(the dots in the top right; a root counts 1, LATE or the root's other colour ½, a miss 0):
 - every 8 chords: **≥ 90 %** → a rung up · **65–90 %** → stay and
   consolidate · **< 65 %** → a rung down
 - 6 clean roots in a row (4 on the two-bars-per-chord rungs) → up straight away
 - 3 misses in the last 5 → down straight away
+- before a rung with a new chord: if one you already have is still shaky, you
+  stay a little longer (three times at most)
+
+**Your ears** (`js/ears.js`): the game remembers how well you know each chord,
+also between rides, and the band plays the shaky ones more often.
 
 A change is heard from the next phrase: the song re-plans its unplayed
 future (anything already scheduled to play is left alone). A banner says

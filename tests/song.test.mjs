@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Song } from '../js/song.js';
-import { STAGES, LEVELS, describeStep, fromV4, fromV5 } from '../js/stages.js';
+import { STAGES, LEVELS, describeStep, fromV4, fromV5, fromV6 } from '../js/stages.js';
 const firstRung = pred => LEVELS.findIndex(pred);
 import { planRootless, ROOTLESS, planPositions, PROGRESSIONS, CHORD_TONES, pc, chordSymbol, spellChordNote } from '../js/theory.js';
 
@@ -144,6 +144,7 @@ test('the ladder: small steps, one thing at a time', () => {
     const changed = ['barsPerChord', 'lead', 'section'].filter(k => a[k] !== b[k]);
     if (a.lanes.join() !== b.lanes.join()) changed.push('lanes');
     if (a.labelMode !== b.labelMode) changed.push('labelMode');
+    if (b.news && a.group !== b.group) changed.push('chords');
     if (!changed.length) assert.ok(b.bpm > a.bpm && b.bpm - a.bpm <= 8, `rung ${i}: tempo step ${a.bpm}→${b.bpm}`);
     else assert.ok(b.bpm <= a.bpm, `rung ${i}: harder structure comes with the tempo eased back (${a.bpm}→${b.bpm})`);
     assert.ok(describeStep(i - 1, i).length > 5 && describeStep(i, i - 1).length > 5);
@@ -288,22 +289,28 @@ test('secondary dominants: named by function, before the tritone subs', async ()
   assert.equal(secondaryOf(1, '7'), null, '♭II7 is a tritone sub, not a secondary');
   const at = n => LEVELS.findIndex(l => l.section === n);
   assert.ok(at('Detour Drive') < at('Tritone Tunnel'));
-  const s = new Song({ startStage: at('Detour Drive'), rng: seeded(3) });
+  const s = new Song({ startStage: firstRung(l => l.news && l.news.startsWith('VI7')), rng: seeded(3) });
   s.ensure(500);
   assert.ok(s.gates.some(g => g.func === 'V/ii' && g.symbol === chordSymbol(g.key, 9, '7')), 'a V/ii shows up');
 });
 
-test('colours: I6 and V7sus4 get their own lanes beside I and V, from Home Lights\' ii step on', () => {
+test('colours: first I6, later Vsus, each in its own lane beside its twin', () => {
   const firstColour = LEVELS.findIndex(l => l.colours);
   assert.equal(LEVELS[firstColour].section, 'Home Lights');
   assert.ok(LEVELS[firstColour].lanes.includes(2), 'ii is on the road when the colours start');
-  assert.deepEqual(LEVELS[firstColour].lanes, [0, 12, 2, 5, 7, 19], 'I6 beside I, Vsus beside V');
+  assert.deepEqual(LEVELS[firstColour].lanes, [0, 12, 2, 5, 7], 'I6 beside I');
+  const firstSus = LEVELS.findIndex(l => l.lanes.includes(19));
+  assert.deepEqual(LEVELS[firstSus].lanes, [0, 12, 2, 5, 7, 19, 9], 'Vsus beside V');
+  assert.ok(firstSus - firstColour >= 10, 'well after I6');
+  const only6 = new Song({ startStage: firstColour, rng: seeded(4) });
+  only6.ensure(900);
+  assert.ok(only6.gates.some(g => g.quality === '6') && !only6.gates.some(g => g.quality === '7sus4'));
   for (let r = 0; r < firstColour; r++) {
     const s = new Song({ startStage: r, rng: seeded(30 + r) });
     s.ensure(200);
     assert.ok(s.gates.every(g => !['6', '7sus4'].includes(g.quality)), 'plain chords first');
   }
-  const s = new Song({ startStage: firstColour + 2, rng: seeded(7) });
+  const s = new Song({ startStage: firstSus, rng: seeded(7) });
   s.ensure(1200);
   const six = s.gates.filter(g => g.quality === '6'), sus = s.gates.filter(g => g.quality === '7sus4');
   assert.ok(six.length > 3 && sus.length > 3, `colours show up (${six.length} I6, ${sus.length} Vsus)`);
@@ -346,7 +353,7 @@ test('chord names: one per lane, and never the answer', () => {
       }
     }
   }
-  const m = new Song({ startStage: LEVELS.findIndex(l => l.section === 'Minor Avenue'), rng: () => 0, labelMode: 'names' });
+  const m = new Song({ startStage: firstRung(l => l.news && l.news.startsWith('iiø')), rng: () => 0, labelMode: 'names' });
   m.ensure(20);
   assert.deepEqual(m.gates[0].laneLabels, ['C-6', 'Dø', 'F-7', 'G7alt']); // C minor
 });
@@ -435,13 +442,17 @@ test('when the harmony speeds up, the tempo really comes down', () => {
 });
 
 test('saved levels land in the same place on the slower ladder', () => {
-  assert.equal(fromV5(0), 0);
+  const now = i => fromV6(fromV5(i));
+  assert.equal(now(0), 0);
   for (const [old, section, bars, lead, bpm] of [[6, 'Home Lights', 1, 2, 76], [26, 'Night Shift', 1, 2, 96], [27, 'Night Shift', 1, 1, 88], [108, 'Ahead of the Band', 1, 1, 104]]) {
-    const l = LEVELS[fromV5(old)];
+    const l = LEVELS[now(old)];
     assert.deepEqual([l.section, l.barsPerChord, l.lead, l.bpm], [section, bars, lead, bpm]);
   }
   assert.equal(fromV5(fromV4(24)), fromV5(26));
-  for (let i = 1; i < 109; i++) assert.ok(fromV5(i) >= fromV5(i - 1));
+  for (let i = 1; i < 109; i++) assert.ok(now(i) >= now(i - 1));
+  for (let i = 1; i < 166; i++) assert.ok(fromV6(i) >= fromV6(i - 1));
+  assert.equal(fromV6(165), LEVELS.length - 1);
+  assert.ok(LEVELS[fromV6(3)].news.startsWith('ii') && !LEVELS[fromV6(3)].lanes.includes(12), 'old level 4: ii only');
 });
 
 // Ride a song in simulated time with the real game and bonuses
@@ -571,7 +582,7 @@ test('gems: the band changes for a progression or two, then goes back by itself'
 
 test('gems are a choice, one at a time, and a level change in between does no harm', async () => {
   const offered = new Set(); let pairs = 0;
-  for (const [level, seed] of [[12, 3], [24, 8], [38, 4], [60, 6]]) {
+  for (const [level, seed] of [[12, 3], [24, 8], [38, 4], [60, 6]].map(([l, s]) => [fromV6(l), s])) {
     const { starts, game, song } = await arcadeRide(level, seed, 900);
     const gems = starts.filter(a => a.kind === 'gem');
     assert.ok(gems.length >= 3, `level ${level + 1}: ${gems.length} gems in 900 beats`);
@@ -588,7 +599,7 @@ test('gems are a choice, one at a time, and a level change in between does no ha
     assert.ok(lazy.song.phrases.every(p => !p.effect));
   }
   // A few more rides, so it doesn't hang on the luck of the draw
-  for (const seed of [11, 12, 13, 14]) for (const a of (await arcadeRide(24, seed, 900)).starts) for (const it of a.items) if (it.gem) offered.add(it.gem);
+  for (const seed of [11, 12, 13, 14]) for (const a of (await arcadeRide(fromV6(24), seed, 900)).starts) for (const it of a.items) if (it.gem) offered.add(it.gem);
   assert.deepEqual([...offered].sort(), ['bossa', 'double', 'guide', 'lofi', 'parade', 'rootless', 'samba', 'walk']);
   assert.ok(pairs > 0, 'sometimes two to choose from');
   const s = new Song({ startStage: 24, rng: seeded(2) });
@@ -759,7 +770,7 @@ test('at the lowest energy the piano plays as much, and as firmly, as at the sta
 
 test('the right root in the other colour is half right, not a miss', async () => {
   const { Game } = await import('../js/game.js');
-  const s = new Song({ startStage: 5, rng: seeded(3) });
+  const s = new Song({ startStage: firstRung(l => l.lanes.includes(19)), rng: seeded(3) });
   s.ensure(400);
   let now = 0;
   const seen = [], game = new Game({ song: s, conductor: { heardBeat: () => now, onLaneChange() {} }, onEvent: (t, d) => t === 'judge' && seen.push(d) });
@@ -777,4 +788,52 @@ test('the right root in the other colour is half right, not a miss', async () =>
   assert.equal(game.stats.miss, 0);
   assert.equal(game.stats.near, near.length);
   assert.ok(game.energy.level >= 0.3, 'and it costs no energy');
+});
+
+test('new chords come one at a time, slowly, and among chords you know', () => {
+  const seen = { major: new Set(), minor: new Set() };
+  LEVELS.forEach((l, i) => {
+    const minor = l.section === 'Minor Avenue', known = seen[minor ? 'minor' : 'major'];
+    const fresh = l.lanes.filter(d => !known.has(d));
+    if (fresh.length) {
+      assert.ok(fresh.length === 1 || i === 0 || (minor && !known.size), `level ${i + 1}: new lanes ${fresh}`);
+      assert.ok(l.barsPerChord === 2 && l.lead === 4 && l.bpm <= 88, `level ${i + 1}: a whole bar to listen`);
+      if (i) assert.ok(l.news && l.fresh, `level ${i + 1} says what is new`);
+    }
+    for (const d of l.lanes) known.add(d);
+    for (const f of l.fresh || []) assert.ok(l.progs.includes(f) || l.lanes.includes(f));
+    if (i && l.news && l.group !== LEVELS[i - 1].group && l.section === LEVELS[i - 1].section) assert.ok(describeStep(i - 1, i).startsWith('New: '));
+  });
+});
+
+test('the newcomer comes round more often, and so does what you find hard', () => {
+  const share = (level, need, is) => {
+    const s = new Song({ startStage: level, rng: seeded(11) }); s.need = need; s.ensure(8000);
+    const g = s.gates.filter(x => !x.free); return g.filter(is).length / g.length;
+  };
+  const none = () => 0, six = g => g.lane === 12, vi = g => g.lane === 9;
+  const at = lane => firstRung(l => l.lanes.includes(lane));
+  assert.ok(share(at(12), none, six) > 1.2 * share(at(12) + 3, none, six), 'I6 when it is new');
+  assert.ok(share(at(9) + 5, k => (k === '9:m7' ? 1 : 0), vi) > 1.1 * share(at(9) + 5, none, vi));
+  const hard = share(at(12) + 3, k => (k === '12:6' ? 1 : 0), six);
+  assert.ok(hard > 1.2 * share(at(12) + 3, none, six) && hard < 0.4, 'more, not only that');
+});
+
+test('no new chord while the last one is still shaky, but not forever', async () => {
+  const { Game } = await import('../js/game.js');
+  const before = firstRung(l => l.lanes.includes(9)) - 1, events = [], ears = {};
+  const song = new Song({ startStage: before, rng: seeded(4) });
+  const game = new Game({ song, ears, conductor: { heardBeat: () => 0, onLaneChange() {} }, adaptive: true, onEvent: (t, d) => events.push([t, d]) });
+  const six = { lane: 12, quality: '6', minor: false }, clean = () => { for (let i = 0; i < 6; i++) game.coach({ stage: before }, 'hit'); };
+  for (let i = 0; i < 5; i++) game.ears.heard(six, 'near');
+  assert.ok(ears['12:6'][0] < 0.65 && song.need('12:6') > 0.3, 'remembered, and the band knows');
+  clean();
+  assert.equal(game.target, before);
+  assert.deepEqual(events.pop()[1].shaky, [12, '6']);
+  for (let i = 0; i < 3; i++) game.ears.heard(six, 'hit');
+  clean();
+  assert.equal(game.target, before + 1, 'it sits: on to vi');
+  const stuck = new Game({ song: new Song({ startStage: before, rng: seeded(4) }), ears: { '12:6': [0.2, 50] }, conductor: { heardBeat: () => 0, onLaneChange() {} }, adaptive: true });
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 6; i++) stuck.coach({ stage: before }, 'hit');
+  assert.equal(stuck.target, before + 1);
 });
