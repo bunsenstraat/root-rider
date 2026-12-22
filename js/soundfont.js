@@ -12,8 +12,9 @@
 // AudioBuffers lazily, the first time a note needs them.
 
 import { audio } from './audio.js';
+import { brightness, attackTime } from './touch.js';
 
-export const SF2_VELOCITY = 100;        // the app's notes have no dynamics; pick a mid-loud layer
+export const SF2_VELOCITY = 80;         // for notes that come without one
 const SF2_ATTEN_SCALE = 0.4;     // EMU/FluidSynth convention for initialAttenuation
 const SF2_DB_NAME = 'notechaser-soundfont';
 const SF2_PRESET_KEY = 'notechaser_sf2_preset';
@@ -43,6 +44,7 @@ let sf2Regions = [];     // playable layers of the selected preset
 let sf2PresetIdx = -1;
 let sf2Norm = 1;         // brings the font's level in line with the built-in piano
 const sf2BufferCache = new Map();
+const sf2Norms = new Map(); // per velocity layer
 
 export function sf2Active() { return !!sf2 && sf2Regions.length > 0; }
 
@@ -193,7 +195,14 @@ function sf2BuildRegions(font, presetIdx) {
 const g0 = (gens, op) => gens[op] || 0;
 
 function sf2RegionsFor(midi, vel) {
-  return sf2Regions.filter(r => midi >= r.keyLo && midi <= r.keyHi && vel >= r.velLo && vel <= r.velHi);
+  const here = sf2Regions.filter(r => midi >= r.keyLo && midi <= r.keyHi);
+  const at = v => here.filter(r => v >= r.velLo && v <= r.velHi);
+  const hit = at(vel);
+  if (hit.length || !here.length) return hit;
+  // Nothing sampled at this touch: the nearest one there is
+  const off = r => Math.max(r.velLo - vel, vel - r.velHi);
+  const near = here.reduce((a, b) => (off(b) < off(a) ? b : a));
+  return at(vel < near.velLo ? near.velLo : near.velHi);
 }
 
 // The sample slice a region plays, as an AudioBuffer (cached per slice)
@@ -301,9 +310,23 @@ function sf2Release(part, at, releaseTime) {
 // ── VOICES ──
 // One app note = every region that covers this key at our velocity (two of
 // them for a stereo L/R pair). `duration` undefined = held until release().
-export function sf2Voice(midi, start, duration, level) {
-  const regions = sf2RegionsFor(midi, SF2_VELOCITY);
+// How many touches the font was sampled at (its velocity layers), at middle C
+export function sf2Layers() {
+  return new Set(sf2Regions.filter(r => r.keyLo <= 60 && r.keyHi >= 60).map(r => `${r.velLo}-${r.velHi}`)).size;
+}
+
+// Soft layers are often recorded softer too. Each is brought to the same
+// level, so that how loud a note is depends on the touch (its `level`) alone.
+function sf2LayerNorm(vel) {
+  const key = sf2RegionsFor(60, vel).map(r => `${r.velLo}-${r.velHi}:${r.sample.start}`).join();
+  if (!sf2Norms.has(key)) sf2Norms.set(key, sf2NormAt(vel) || sf2Norm);
+  return sf2Norms.get(key);
+}
+
+export function sf2Voice(midi, start, duration, level, velocity = SF2_VELOCITY) {
+  const regions = sf2RegionsFor(midi, velocity);
   if (!regions.length) return null;
+  const norm = sf2LayerNorm(velocity), tone = brightness(velocity, midi, sf2Layers() > 1);
   const parts = regions.map(r => {
     const g = r.gens;
     const { buffer, loopStart, loopEnd } = sf2Buffer(r);
@@ -320,7 +343,8 @@ export function sf2Voice(midi, start, duration, level) {
     }
 
     let node = src;
-    const fc = g[G.initialFilterFc];
+    // The font's own filter, or the touch's if that's darker
+    const fc = Math.min(g[G.initialFilterFc], 1200 * Math.log2(tone / 8.176));
     if (fc < 13500) {
       const f = audio.ctx.createBiquadFilter();
       f.type = 'lowpass';
@@ -342,7 +366,8 @@ export function sf2Voice(midi, start, duration, level) {
     node.connect(audio.pianoBus);
 
     const env = sf2Envelope(g, midi);
-    const peak = level * sf2Norm * Math.pow(10, -(g0(g, G.initialAttenuation) * SF2_ATTEN_SCALE) / 200);
+    env.attack = Math.max(env.attack, attackTime(velocity));
+    const peak = level * norm * Math.pow(10, -(g0(g, G.initialAttenuation) * SF2_ATTEN_SCALE) / 200);
     const until = duration === undefined ? undefined : start + duration;
     const part = { src, gain, env, peak, mode, start };
     sf2ScheduleEnv(gain.gain, env, peak, start, until);
@@ -363,18 +388,23 @@ export function sf2Voice(midi, start, duration, level) {
 // Level the font against the built-in piano: a single middle C should peak
 // where the built-in one does, so chimes and mixes keep their balance.
 function sf2Normalise() {
-  sf2Norm = 1;
-  const regs = sf2RegionsFor(60, SF2_VELOCITY);
-  let loudest = 0;
-  for (const r of regs) {
+  sf2Norms.clear();
+  sf2Norm = sf2NormAt(SF2_VELOCITY) || 1;
+}
+// By how loud it sounds (the first 0.4 s), not by its peak: a dark, soft
+// sample with the same peak as a bright one is a lot louder.
+const SF2_RMS = 0.2;
+function sf2NormAt(vel) {
+  let power = 0, peak = 0;
+  for (const r of sf2RegionsFor(60, vel)) {
     const s = r.sample;
     const atten = Math.pow(10, -(g0(r.gens, G.initialAttenuation) * SF2_ATTEN_SCALE) / 200);
-    let peak = 0;
-    const end = Math.min(s.end, sf2.smpl.length);
-    for (let i = s.start; i < end; i += 2) { const a = Math.abs(sf2.smpl[i]); if (a > peak) peak = a; }
-    loudest = Math.max(loudest, (peak / 32768) * atten);
+    const end = Math.min(s.end, sf2.smpl.length, s.start + Math.round((s.rate || 44100) * 0.4));
+    let sum = 0, n = 0;
+    for (let i = s.start; i < end; i += 2) { const a = sf2.smpl[i] / 32768 * atten; sum += a * a; n++; peak = Math.max(peak, Math.abs(a)); }
+    if (n) power = Math.max(power, sum / n); // the layers of a stereo pair don't add up
   }
-  if (loudest > 0) sf2Norm = Math.max(0.05, Math.min(20, 0.95 / loudest));
+  return peak > 0 ? Math.max(0.05, Math.min(40, SF2_RMS / Math.sqrt(power), 1.3 / peak)) : 0;
 }
 
 export function sf2SelectPreset(presetIdx) {

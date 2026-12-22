@@ -94,7 +94,7 @@ export class Conductor {
     while (this.compIdx < song.comp.length && this.at(song.comp[this.compIdx].beat) < horizon) {
       const ev = song.comp[this.compIdx++];
       const spb = song.spbAt(ev.beat);
-      audio.chord(ev.notes, this.at(ev.beat), ev.dur * spb, ev.vel);
+      audio.chord(ev.notes, this.at(ev.beat), ev.dur * spb, ev.vel, ev.bassed);
     }
 
     // Bass — you

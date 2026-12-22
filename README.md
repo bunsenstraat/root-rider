@@ -223,7 +223,14 @@ npm test
   modes: auto / wrong / guided / late / solo).
 - `js/theory.js`, `js/stages.js` — progressions, the A/B/C position
   voice-leading planner, stage definitions.
-- `js/soundfont.js` — NoteChaser's .sf2 player, as a module.
+- `js/touch.js` — the pianist's hands: velocity, tone and timing of each note
+  of a chord. New chords land around velocity 78, off-beats around 57; the
+  top note sings, the inner ones sit back, no two hits are quite alike. The
+  *Piano touch* slider shifts it all softer or firmer. A SoundFont with
+  velocity layers plays its soft samples; with one layer, a filter mellows
+  the soft notes.
+- `js/soundfont.js` — NoteChaser's .sf2 player, as a module. Plays the
+  layer that fits the touch, each levelled by loudness.
 - `vendor/three.module.min.js` — Three.js r187, bundled and minified (MIT,
   see `vendor/three.LICENSE`).
 

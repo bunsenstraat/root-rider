@@ -11,6 +11,8 @@
 const SAMPLE_ANCHORS = [36, 48, 60, 72, 84];
 const BASS_ANCHORS = [28, 32, 36, 40, 44, 48, 52];
 
+import { playChord, brightness, attackTime } from './touch.js';
+
 export const BASS_LEVEL = 0.26; // bus level at 100 %: ~6 dB under the piano by loudness (measured)
 
 export const midiToFreq = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -22,6 +24,7 @@ class Audio {
     this.bassBank = new Map(); // anchor -> { buf, freq }
     this.drums = {};
     this.ready = null;
+    this.pianoTouch = 0;   // the player's Piano touch slider: −1 soft … 1 firm
     this.bassVolume = 1; // the player's Bass slider, 0–1.5
   }
 
@@ -417,20 +420,25 @@ class Audio {
   }
 
   // ── PLAYBACK ──
-  playBuffer(buf, when, { rate = 1, level = 1, dur = null, bus = this.drumBus, pan = 0 } = {}) {
+  playBuffer(buf, when, { rate = 1, level = 1, dur = null, bus = this.drumBus, pan = 0, cutoff = 0, attack = 0 } = {}) {
     const ctx = this.ctx;
     const start = Math.max(when, ctx.currentTime);
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.playbackRate.value = rate;
     const g = ctx.createGain();
-    g.gain.setValueAtTime(level, start);
+    if (attack) { g.gain.setValueAtTime(0.0001, start); g.gain.linearRampToValueAtTime(level, start + attack); }
+    else g.gain.setValueAtTime(level, start);
     let node = g;
     if (pan && ctx.createStereoPanner) {
       const p = ctx.createStereoPanner(); p.pan.value = pan;
       g.connect(p); node = p;
     }
-    src.connect(g);
+    if (cutoff) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = Math.min(cutoff, ctx.sampleRate * 0.45); f.Q.value = 0.4;
+      src.connect(f); f.connect(g);
+    } else src.connect(g);
     node.connect(bus);
     const natural = buf.duration / rate;
     const end = dur == null ? natural : Math.min(dur, natural);
@@ -466,20 +474,23 @@ class Audio {
 
   // A loaded SoundFont replaces the built-in piano (set by soundfont.js
   // users; returns falsy for keys the font doesn't cover)
-  pianoNote(midi, when, dur, level) {
-    if (this.pianoOverride && this.pianoOverride(midi, Math.max(when, this.ctx.currentTime), dur, level)) return;
+  pianoNote(midi, when, dur, level, velocity) {
+    if (this.pianoOverride && this.pianoOverride(midi, Math.max(when, this.ctx.currentTime), dur, level, velocity)) return;
     let best = null;
     for (const a of this.piano.keys()) if (best === null || Math.abs(midi - a) < Math.abs(midi - best)) best = a;
     if (best === null) return;
     this.playBuffer(this.piano.get(best), when, {
       rate: Math.pow(2, (midi - best) / 12), level, dur, bus: this.pianoBus,
       pan: Math.max(-0.4, Math.min(0.4, (midi - 64) / 40)),
+      cutoff: brightness(velocity, midi), attack: attackTime(velocity),
     });
   }
 
-  chord(notes, when, dur, vel = 1) {
-    const level = 0.75 * vel / Math.sqrt(notes.length);
-    notes.forEach((n, i) => this.pianoNote(n, when + i * 0.004, dur, level)); // a hair of roll
+  // touch: how firmly (0–1); bassed: the lowest note is a left-hand root
+  chord(notes, when, dur, touch = 0.9, bassed = false) {
+    for (const n of playChord(notes, touch, { bassed, feel: this.pianoTouch })) {
+      this.pianoNote(n.midi, when + n.delay, dur, n.gain, n.velocity);
+    }
   }
 
   bass(midi, when, dur, level = 0.9) {

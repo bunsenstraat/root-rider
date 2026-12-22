@@ -9,7 +9,7 @@ import { World } from './scene.js';
 import { LEVELS, SECTIONS, describeStep, fromV4, fromV5 } from './stages.js';
 import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions, spellChordNote, spellDegree, keyName, laneName, laneRoot } from './theory.js';
 import { TUTORIAL_STAGE, tutorialScript } from './tutorial.js';
-import { sf2Active, sf2Voice, sf2Install, sf2Uninstall, sf2Store, sf2Load, sf2Forget, sf2SelectPreset, sf2Info, SF2_PRESET_STORAGE_KEY } from './soundfont.js';
+import { sf2Active, sf2Voice, sf2Install, sf2Uninstall, sf2Store, sf2Load, sf2Forget, sf2SelectPreset, sf2Info, sf2Layers, SF2_PRESET_STORAGE_KEY } from './soundfont.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -91,30 +91,27 @@ function renderTitle() {
 renderTitle();
 
 // Bass volume: AirPods and phone speakers hear the low end very differently
-function setupBassSliders() {
-  const v = settings.bassVolume ?? 100;
-  audio.setBassVolume(v / 100);
-  for (const id of ['bassVol', 'bassVol2']) {
-    const el = $(id);
-    const label = el.parentElement.querySelector('.volVal');
-    el.value = v;
-    label.textContent = `${v}%`;
-    el.oninput = () => {
-      settings.bassVolume = +el.value;
-      audio.setBassVolume(settings.bassVolume / 100);
-      for (const other of ['bassVol', 'bassVol2']) {
-        $(other).value = el.value;
-        $(other).parentElement.querySelector('.volVal').textContent = `${el.value}%`;
-      }
-      saveSettings();
-    };
-  }
+// A slider on the title and its twin on the pause screen
+function twinSlider(ids, key, initial, apply, show) {
+  const set = v => {
+    apply(v);
+    for (const id of ids) {
+      $(id).value = v;
+      $(id).parentElement.querySelector('.volVal').textContent = show(v);
+    }
+  };
+  set(settings[key] ?? initial);
+  for (const id of ids) $(id).oninput = () => { settings[key] = +$(id).value; set(settings[key]); saveSettings(); };
 }
-setupBassSliders();
+twinSlider(['bassVol', 'bassVol2'], 'bassVolume', 100, v => audio.setBassVolume(v / 100), v => `${v}%`);
+twinSlider(['touchVol', 'touchVol2'], 'pianoTouch', 0, v => { audio.pianoTouch = v / 100; }, v => (v < -60 ? 'velvet' : v < -15 ? 'soft' : v <= 15 ? 'normal' : 'firm'));
 
 // ── SOUNDFONT PIANO ──
-audio.pianoOverride = (midi, when, dur, level) => sf2Active() && sf2Voice(midi, when, dur, level);
+audio.pianoOverride = (midi, when, dur, level, velocity) => sf2Active() && sf2Voice(midi, when, dur, level, velocity);
 const fmtSize = b => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.round(b / 1e3)} KB`);
+
+// What the font brings along for soft and loud playing
+const touchLevels = () => { const n = sf2Layers(); return n > 1 ? `Sampled at ${n} touches, soft to loud.` : 'Sampled at one touch only: soft notes are mellowed by a filter.'; };
 
 function sf2Refresh(note, warn) {
   const info = sf2Active() ? sf2Info() : null;
@@ -140,7 +137,7 @@ async function sf2Audition() {
   await audio.ready;
   const chords = [[2, 'm7'], [7, '7'], [0, 'Maj7']].map(([d, q]) => ({ pc: d, quality: q }));
   const t = audio.now + 0.1;
-  planPositions(chords).forEach((v, i) => audio.chord([v.root, ...v.upper], t + i * 0.9, i === 2 ? 2.2 : 0.85, 0.9));
+  planPositions(chords).forEach((v, i) => audio.chord([v.root, ...v.upper], t + i * 0.9, i === 2 ? 2.2 : 0.85, [0.95, 0.75, 0.5][i], true));
 }
 
 $('sf2LoadBtn').onclick = () => $('sf2File').click();
@@ -159,13 +156,13 @@ $('sf2File').onchange = async () => {
   let stored = true;
   try { await sf2Store(file); } catch (e) { stored = false; }
   sf2Refresh(stored
-    ? `Loaded (${fmtSize(file.size)}). Kept in this browser only, never uploaded — NoteChaser on this site uses it too.`
+    ? `Loaded (${fmtSize(file.size)}). ${touchLevels()} Kept in this browser only, never uploaded — NoteChaser on this site uses it too.`
     : 'Loaded for this visit; the browser wouldn’t store a file this size.', !stored);
   sf2Audition();
 };
 $('sf2Preset').onchange = () => {
   const ok = sf2SelectPreset(+$('sf2Preset').value);
-  sf2Refresh(ok ? '' : 'That preset has no playable notes — pick another.', !ok);
+  sf2Refresh(ok ? touchLevels() : 'That preset has no playable notes — pick another.', !ok);
   if (ok) sf2Audition();
 };
 $('sf2RemoveBtn').onclick = async () => {
@@ -178,7 +175,7 @@ $('sf2RemoveBtn').onclick = async () => {
 (async () => {
   try {
     const rec = await sf2Load();
-    if (rec && rec.blob) { sf2Install(await rec.blob.arrayBuffer(), rec.name); sf2Refresh(''); }
+    if (rec && rec.blob) { sf2Install(await rec.blob.arrayBuffer(), rec.name); sf2Refresh(touchLevels()); }
   } catch (e) {
     sf2Refresh('The saved SoundFont couldn’t be loaded — using the built-in piano.', true);
   }

@@ -599,3 +599,22 @@ test('the coach ignores what you do on a dare', async () => {
   for (let i = 0; i < 3; i++) game.coach({ stage: 20, mult: 1 }, 'miss');
   assert.equal(game.target, 19);
 });
+
+test('the pianist\'s touch: soft is rounder as well as quieter, the top voice sings', async () => {
+  const { playChord, brightness, touchToVelocity } = await import('../js/touch.js');
+  const rng = seeded(3), chord = [48, 59, 64, 67];
+  const avg = (touch, pick, opts = {}) => { let s = 0; for (let i = 0; i < 300; i++) s += pick(playChord(chord, touch, { bassed: true, rng, ...opts })); return s / 300; };
+  assert.ok(touchToVelocity(0.95) < 80 && touchToVelocity(0.5) > 50);
+  const top = n => n[3], loud = 0.95, soft = 0.5;
+  for (const t of [soft, loud]) for (const k of [1, 2]) assert.ok(avg(t, n => top(n).velocity - n[k].velocity) > 8, 'melody over the inner voices');
+  assert.ok(avg(loud, n => top(n).gain) > 1.5 * avg(soft, n => top(n).gain));
+  assert.ok(brightness(55, 64) < 0.6 * brightness(80, 64), 'soft is darker');
+  assert.ok(brightness(55, 64, true) > brightness(55, 64), 'less so when the samples already are');
+  assert.ok(avg(loud, n => top(n).velocity, { feel: -1 }) < avg(loud, n => top(n).velocity) - 15);
+  for (let i = 0; i < 300; i++) {
+    const n = playChord(chord, loud, { bassed: true, rng });
+    assert.ok(n.every((x, k) => x.delay >= 0 && x.delay < 0.045 && (!k || x.delay > n[k - 1].delay)), 'together, bottom to top');
+    assert.ok(n.every(x => x.velocity > 55 && x.velocity < 100), 'never a bang');
+  }
+  assert.notDeepEqual(playChord(chord, loud, { rng }), playChord(chord, loud, { rng }), 'no two alike');
+});

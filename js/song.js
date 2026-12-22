@@ -353,7 +353,7 @@ export class Song {
     const eighth = bossa ? 1 / 2 : 2 / 3;
     const hits = [{ b: call, vel: 0.95 }];
     for (let bar = Math.floor(call / 4) * 4; bar < end; bar += 4) {
-      if (bar > call + 0.99) hits.push({ b: bar, vel: 0.7 });
+      if (bar > call + 0.99) hits.push({ b: bar, vel: 0.62 });
       const off = bar + 1 + eighth;
       if (off > call + 0.99) hits.push({ b: off, vel: 0.5 });
       if (bossa && bar + 3 > call + 0.99) hits.push({ b: bar + 3, vel: 0.45 });
@@ -363,7 +363,7 @@ export class Song {
     const ok = hits.filter(h => h.b === call || h.b < end - 0.99).sort((a, b) => a.b - b.b);
     ok.forEach((h, i) => {
       const nb = i + 1 < ok.length ? ok[i + 1].b : end;
-      this.comp.push({ beat: h.b, dur: Math.max(0.3, nb - h.b - 0.05), notes: gate.notes, vel: h.vel });
+      this.comp.push({ beat: h.b, dur: Math.max(0.3, nb - h.b - 0.05), notes: gate.notes, vel: h.vel, bassed: !gate.rootless && !gate.guide });
     });
 
     // Bass (you): half notes on 1 and 3 of every bar, never silent, from
