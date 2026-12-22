@@ -690,7 +690,8 @@ $('touch').addEventListener('pointermove', e => {
 });
 $('touch').addEventListener('pointerup', e => {
   if (!ptr || e.pointerId !== ptr.id) return;
-  if (!ptr.moved && game && state === 'playing') {
+  // Up in the sky there's no lane to tap, only buttons to miss
+  if (!ptr.moved && game && state === 'playing' && e.clientY > innerHeight * 0.3) {
     const xs = world.laneScreenXs();
     let best = 0;
     xs.forEach((x, i) => { if (Math.abs(x - e.clientX) < Math.abs(xs[best] - e.clientX)) best = i; });
