@@ -1,7 +1,7 @@
 // Root Rider — boot, screens, input and the frame loop.
 
 import { audio } from './audio.js';
-import { Song } from './song.js';
+import { Song, EFFECTS } from './song.js';
 import { Conductor } from './conductor.js';
 import { Game } from './game.js';
 import { Extras } from './extras.js';
@@ -348,7 +348,7 @@ function onEvent(type, data) {
       // The chord itself, big; its colour says how you did (green root,
       // gold ahead, lime late, red miss). Words only for information: on a
       // miss, what you played instead.
-      const name = `${g.func || g.numeral} · ${g.symbol} <span class="pos">${song.rootless ? 'rootless ' : ''}${g.form}</span>`;
+      const name = `${g.func || g.numeral} · ${g.symbol} <span class="pos">${voicingName(g)}</span>`;
       const colour = { ahead: '#ffd27a', hit: '#6bffb0', late: '#c8ff6b', miss: '#ff3b5c' }[data.result];
       const at = g.lanes.indexOf(data.got);
       const gotName = (g.laneNumerals[at] || laneName(data.got)) + (g.labelMode === 'numerals' ? '' : ` · ${g.laneLabels[at]}`);
@@ -407,8 +407,14 @@ function onEvent(type, data) {
 const HOW = {
   sparks: () => 'Fly through the sparks!',
   beam: () => (touchy() ? 'Swipe up to hop, right on the beat!' : 'Space or ↑ to hop, right on the beat!'),
-  comet: () => (touchy() ? 'A comet! Tap it!' : 'A comet! Click it, or press C!'),
+  gem: () => 'Steer into the gem, if you dare!',
   mix: () => 'Sparks, then hop!',
+};
+const GEM = {
+  double: { chip: '⏩ Double time', dare: 'Double time: twice the tempo, double points. Dare to take it?' },
+  bossa: { chip: '🌴 Bossa', dare: 'Bossa: take it and the band stops swinging!' },
+  rootless: { chip: '👻 Rootless', dare: 'Rootless: the piano drops the root. Dare to take it?' },
+  guide: { chip: '🎯 3rd + 7th', dare: 'Guide tones: only the 3rd and 7th. Dare to take it?' },
 };
 let hintTimer = null;
 function flashHint(text, ms = 2600) {
@@ -422,7 +428,7 @@ function onExtra(type, data) {
   world.arcade.event(type, data);
   if (type === 'start') {
     // Say what to do the first few times, then trust the player
-    if (data.seen < 3) flashHint(HOW[data.kind]());
+    if (data.seen < 3) flashHint(data.gems.length === 1 ? GEM[data.gems[0]].dare : HOW[data.kind](), data.gems.length ? 3200 : 2600);
     else if (data.clam && (settings.met.clam || 0) < 3) flashHint('Mind the clam!');
     if (data.clam) settings.met.clam = (settings.met.clam || 0) + 1;
     return;
@@ -430,9 +436,22 @@ function onExtra(type, data) {
   if (type === 'pocket') { conductor.pocket = true; popBonus('In the pocket! ×2', true); }
   else if (type === 'riff') popBonus(`Riff! +${data.points}`);
   else if (type === 'beam') popBonus(`Backbeat! +${data.points}`);
-  else if (type === 'comet') popBonus(`Comet! +${data.points}`, true);
+  else if (type === 'gem') popBonus(GEM[data.gem].chip, true);
   else if (type === 'clam') popBonus('Clam!');
   updateHud();
+}
+
+// What the band is up to: a gem at work, or taken and about to be
+let chipShown = '';
+function updateChip(effect) {
+  const armed = !effect && game.extras && game.extras.armed;
+  const kind = effect || armed;
+  const mult = effect && EFFECTS[effect].mult > 1 ? ` ×${EFFECTS[effect].mult}` : '';
+  const text = kind ? (armed ? `next: ${GEM[kind].chip}` : GEM[kind].chip + mult) : '';
+  if (text === chipShown) return;
+  chipShown = text;
+  $('effect').textContent = text;
+  $('effect').className = kind ? `on ${kind}${armed ? ' armed' : ''}` : '';
 }
 
 function popBonus(text, big = false) {
@@ -518,13 +537,14 @@ const kbKeys = new Map();
 })();
 let ccPrev = null; // notes of the chord shown before, for the ghost
 
+const voicingName = g => (g.guide ? '3rd + 7th' : g.rootless ? `rootless ${g.form}` : g.form);
 function showChordCard(g, result) {
   const card = $('chordCard');
-  const hasRoot = g.notes.length > 3 && pc(g.notes[0]) === pc(g.key + g.deg) && !song.rootless;
+  const hasRoot = !g.rootless && !g.guide;
   const name = n => spellChordNote(g.key, g.deg, n, g.minor, g.quality);
   const upper = hasRoot ? g.notes.slice(1) : g.notes;
   const cls = result === 'free' ? 'home' : result === 'miss' ? 'bad' : 'ok';
-  const pos = song.rootless ? `rootless ${g.form}` : g.form;
+  const pos = voicingName(g);
   const num = g.func ? `${g.func} <span class="dim">(${g.numeral}7)</span>` : g.numeral;
   card.querySelector('.cc-head').innerHTML = `<span class="${cls}">${num}</span> · ${g.symbol} <span class="pos">${pos}</span>`;
   card.querySelector('.cc-notes').innerHTML = hasRoot
@@ -588,7 +608,7 @@ function updateHud() {
 function bonusLine() {
   if (!game.extras) return '';
   const b = game.extras.stats;
-  const parts = [[b.sparks, 'spark'], [b.riffs, 'riff'], [b.hops, 'backbeat hop'], [b.comets, 'comet']].filter(p => p[0]).map(([n, w]) => `${n} ${w}${n > 1 ? 's' : ''}`);
+  const parts = [[b.sparks, 'spark'], [b.riffs, 'riff'], [b.hops, 'backbeat hop'], [b.gems, 'gem']].filter(p => p[0]).map(([n, w]) => `${n} ${w}${n > 1 ? 's' : ''}`);
   if (b.pockets) parts.push(`${b.pockets}× in the pocket`);
   return parts.length ? `<br>Bonus <b>${b.points.toLocaleString()}</b>: ${parts.join(' · ')}` : '';
 }
@@ -655,9 +675,6 @@ $('touch').addEventListener('pointermove', e => {
 $('touch').addEventListener('pointerup', e => {
   if (!ptr || e.pointerId !== ptr.id) return;
   if (!ptr.moved && game && state === 'playing') {
-    // On the comet? Generous: it's a moving target
-    const c = world.arcade.cometScreen();
-    if (c && game.extras && Math.hypot(c.x - e.clientX, c.y - e.clientY) < 75 && game.extras.catchComet()) { ptr = null; return; }
     const xs = world.laneScreenXs();
     let best = 0;
     xs.forEach((x, i) => { if (Math.abs(x - e.clientX) < Math.abs(xs[best] - e.clientX)) best = i; });
@@ -680,7 +697,6 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); game.step(-1); }
   else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); game.step(1); }
   else if (e.code === 'Space' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { e.preventDefault(); hop(); }
-  else if ((e.key === 'c' || e.key === 'C') && game.extras) game.extras.catchComet();
   else if (/^[1-7]$/.test(e.key)) game.jumpToScaleDegree(parseInt(e.key));
 });
 
@@ -735,7 +751,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  let beat, gates, lanes, deg;
+  let beat, gates, lanes, deg, effect = null;
 
   if (game && (state === 'playing' || state === 'paused' || state === 'over')) {
     if (state === 'playing') game.update();
@@ -746,10 +762,13 @@ function frame(now) {
     for (const b of conductor.takeHeardBass()) showBassNote(b);
     if (tutorial) updateCaption(beat);
     const up = gates.find(g => g.beat >= beat - 0.25);
-    if (up && `${up.key}:${up.stage}` !== shownKey) {
-      shownKey = `${up.key}:${up.stage}`;
+    const phrase = song.phraseAt(beat);
+    effect = phrase ? phrase.effect : null;
+    updateChip(effect);
+    if (up && `${up.key}:${up.stage}:${up.phrase.effect}` !== shownKey) {
+      shownKey = `${up.key}:${up.stage}:${up.phrase.effect}`;
       world.setKey(up.key);
-      $('keyName').textContent = `Key of ${keyName(up.key, up.minor)} · ${song.stages[up.stage].bpm} bpm`;
+      $('keyName').textContent = `Key of ${keyName(up.key, up.minor)} · ${Math.round(60 / song.spbAt(up.beat))} bpm`;
     }
   } else {
     // Attract mode: a silent ride at 96 bpm
@@ -765,7 +784,7 @@ function frame(now) {
     if (cur && cur.key !== shownKey) { shownKey = cur.key; world.setKey(cur.key); }
   }
 
-  world.update(dt, { beat, gates, lanes, deg, extras: game && state !== 'title' ? game.extras : null });
+  world.update(dt, { beat, gates, lanes, deg, extras: game && state !== 'title' ? game.extras : null, effect });
   if (state === 'playing') updateHudLive();
   requestAnimationFrame(frame);
 }

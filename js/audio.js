@@ -118,6 +118,8 @@ class Audio {
       click: () => this.renderClick(sr, 1760),
       clickHi: () => this.renderClick(sr, 2640),
       crash: () => this.renderCrash(sr),
+      rim: () => this.renderRim(sr),
+      shaker: () => this.renderShaker(sr),
     };
     for (const [k, f] of Object.entries(drumJobs)) this.drums[k] = await f();
     const order = [...SAMPLE_ANCHORS].sort((a, b) => Math.abs(a - 60) - Math.abs(b - 60));
@@ -384,6 +386,33 @@ class Audio {
       g.gain.exponentialRampToValueAtTime(0.001, 0.045);
       o.connect(g); g.connect(oac.destination);
       o.start(0); o.stop(0.05);
+    });
+  }
+
+  // Cross-stick: a short woody knock
+  renderRim(sr) {
+    return this.offline(0.09, sr, oac => {
+      for (const [f, a] of [[820, 1], [1730, 0.6], [2950, 0.25]]) {
+        const o = oac.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
+        const g = oac.createGain();
+        g.gain.setValueAtTime(a, 0);
+        g.gain.exponentialRampToValueAtTime(0.001, 0.055);
+        o.connect(g); g.connect(oac.destination);
+        o.start(0); o.stop(0.09);
+      }
+    });
+  }
+
+  renderShaker(sr) {
+    return this.offline(0.1, sr, oac => {
+      const n = this.noiseSource(oac, 0.1);
+      const f = oac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 6500;
+      const g = oac.createGain();
+      g.gain.setValueAtTime(0.001, 0);
+      g.gain.linearRampToValueAtTime(1, 0.018);
+      g.gain.exponentialRampToValueAtTime(0.001, 0.085);
+      n.connect(f); f.connect(g); g.connect(oac.destination);
+      n.start(0);
     });
   }
 

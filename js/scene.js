@@ -510,7 +510,7 @@ export class World {
     });
   }
 
-  update(dt, { beat, gates, lanes, deg, extras = null }) {
+  update(dt, { beat, gates, lanes, deg, extras = null, effect = null }) {
     this.beat = beat;
     this.lanes = lanes;
     const n = lanes.length;
@@ -554,7 +554,7 @@ export class World {
     // Camera: far enough back that the whole road fits, in portrait too
     const aspect = this.camera.aspect;
     const vfov = aspect < 1 ? 70 : 60;
-    this.camera.fov = vfov;
+    this.camera.fov = vfov + this.arcade.rush * 9; // double time: the view stretches
     const halfNeeded = this.roadHalf + 1.0;
     const tanH = Math.tan(THREE.MathUtils.degToRad(vfov / 2)) * aspect;
     const want = Math.min(44, Math.max(8.5, halfNeeded / tanH));
@@ -596,7 +596,7 @@ export class World {
     this.pillarMat.color.copy(this.color).multiplyScalar(glow);
 
     this.updateGates(dt, beat, gates);
-    this.arcade.update(dt, beat, extras);
+    this.arcade.update(dt, beat, extras, effect);
     this.updateParticles(dt);
     this.updateRings(dt);
     this.renderer.render(this.scene, this.camera);

@@ -55,6 +55,13 @@ export class Conductor {
     this.tick();
   }
 
+  // A gem was picked up: the band changes from the next phrase
+  applyEffect(kind) {
+    this.song.rewind(this.drumBeat + 1, this.compIdx, this.bassIdx);
+    this.song.grant(kind);
+    this.tick();
+  }
+
   // Song time (seconds) of what the player is hearing now
   heardSongTime() {
     return audio.heardTime() - this.t0 - this.calib;
@@ -158,6 +165,8 @@ export class Conductor {
     }
     const gate = this.gateStartingAt(n);
     if (gate && gate.stageStart && n > 4) audio.drum('crash', t, 0.35, -0.3);
+    const phrase = song.phraseAt(n);
+    if (phrase && phrase.effect === 'bossa') { this.bossa(n, t, spb); return; }
     audio.drum(b === 0 && gate && gate.keyStart ? 'rideBell' : 'ride', t, b % 2 ? 0.5 : 0.38, 0.25);
     if (b % 2) {
       audio.drum('ride', t + spb * 2 / 3, 0.28, 0.25);
@@ -173,6 +182,19 @@ export class Conductor {
     if (b === 1 && Math.random() < 0.12) audio.drum('snare', t + spb * 2 / 3, 0.14, -0.15);
     this.beatHits.push({ beat: n });
     if (this.beatHits.length > 16) this.beatHits.shift();
+  }
+
+  // Bossa: straight eighths on a shaker, the kick with the bass (1, "and" of
+  // 2, 3, "and" of 4), the two-bar clave on the rim
+  bossa(n, t, spb) {
+    const b = n % 4;
+    audio.drum('shaker', t, b % 2 ? 0.42 : 0.3, 0.3);
+    audio.drum('shaker', t + spb / 2, 0.2, 0.3);
+    if (b % 2 === 0) audio.drum('kick', t, 0.5);
+    else audio.drum('kick', t + spb / 2, 0.34);
+    const clave = [0, 1.5, 3, 5, 6.5], at = n % 8;
+    for (const c of clave) if (Math.floor(c) === at) audio.drum('rim', t + (c - at) * spb, 0.42, -0.25);
+    if (this.pocket && b === 3) audio.drum('rideBell', t, 0.2, 0.3);
   }
 
   gateStartingAt(n) {

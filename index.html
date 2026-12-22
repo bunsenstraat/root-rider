@@ -24,6 +24,7 @@
       <div class="hud-center">
         <div id="stageName"></div>
         <div id="keyName"></div>
+        <div id="effect"></div>
         <div id="stageBar"><div id="stageFill"></div></div>
       </div>
       <div class="hud-right">
@@ -55,7 +56,7 @@
           <option value="names">Chord names</option>
           <option value="shuffled">Chord names, shuffled</option>
         </select></label>
-        <label class="hard"><input type="checkbox" id="bonusToggle"> <span><b>Bonuses</b>: sparks, beams and comets between the chords.</span></label>
+        <label class="hard"><input type="checkbox" id="bonusToggle"> <span><b>Bonuses</b>: sparks, beams and gems between the chords.</span></label>
         <label class="hard"><input type="checkbox" id="rootlessToggle"> <span><b>Rootless piano</b> (hard): the root is only implied, never played. Points ×1.5.</span></label>
         <div class="row">
           <button id="tutBtn">First ride</button>
@@ -67,8 +68,8 @@
           <p>Lanes are scale degrees: <b>I</b> is home. Each new key starts with a free <b>HOME</b> chord so you can hear where I is. The shimmering stretch before a gate is when the piano plays the next chord — listen there.</p>
           <p>No game over. The ride <b>grows with you</b>: play well and it gets a little faster or harder, one small step at a time; struggle and it eases off. The dots top right are your last chords. Your level is saved.</p>
           <p>Lanes start out as <b>Roman numerals</b>. Later in each section they become <b>chord names</b> in the current key, and then each new key <b>shuffles</b> them (home stays on the left): read the new order on the HOME chord. A lane that can hold several chords shows only its root. You can also pick one kind above.</p>
-          <p><b>Bonuses</b> pop up after a root you got right: fly through <b>sparks</b> (dodge the clams), hop <b>beams</b> on 2 and 4, tap a <b>comet</b>. Your bass holds the root meanwhile, and skipping them costs nothing. They charge the sun; when it's full you're <b>in the pocket</b>: double points for four bars.</p>
-          <p><b>Phone:</b> swipe left/right, or tap a lane; swipe up to hop. <b>Keyboard:</b> ← → (or A D), 1–7 jumps to a degree, Space or ↑ hops, C catches a comet, P pauses.</p>
+          <p><b>Bonuses</b> pop up after a root you got right: fly through <b>sparks</b> (dodge the clams), hop <b>beams</b> on 2 and 4, or take a <b>gem</b>. Your bass holds the root meanwhile, and skipping them costs nothing. Gems change the band for a progression or two: <b>double time</b>, <b>bossa</b>, <b>rootless</b> or <b>guide tones only</b>, worth extra points; steer into one to take it, or leave it. Sparks, beams and roots charge the sun; when it's full you're <b>in the pocket</b>: double points for four bars.</p>
+          <p><b>Phone:</b> swipe left/right, or tap a lane; swipe up to hop. <b>Keyboard:</b> ← → (or A D), 1–7 jumps to a degree, Space or ↑ hops, P pauses.</p>
         </div>
         <label class="vol">Bass volume <input type="range" id="bassVol" min="0" max="150" step="5"> <span class="volVal"></span></label>
         <div class="piano">

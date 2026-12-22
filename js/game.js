@@ -176,7 +176,7 @@ export class Game {
       const k = g.lane + '>' + got;
       s.confusions[k] = (s.confusions[k] || 0) + 1;
     } else {
-      points = Math.round({ ahead: 150, hit: 100, late: 50 }[result] * this.mult * this.scoreMult * (this.extras && this.extras.pocket ? 2 : 1));
+      points = Math.round({ ahead: 150, hit: 100, late: 50 }[result] * this.mult * this.scoreMult * g.mult * (this.extras && this.extras.pocket ? 2 : 1));
       this.score += points;
       this.combo++;
       this.bestCombo = Math.max(this.bestCombo, this.combo);
@@ -189,6 +189,8 @@ export class Game {
   // how you do at the new level, not on what came before it.
   coach(g, result) {
     if (g.stage !== this.target) return;
+    // A gem that makes it harder was your dare, not your level
+    if (g.mult > 1) return;
     this.form.push({ ahead: 1, hit: 1, late: 0.5, miss: 0 }[result]);
     const recentMisses = this.form.slice(-5).filter(x => x === 0).length;
     if (recentMisses >= 3) return this.moveLevel(-1);

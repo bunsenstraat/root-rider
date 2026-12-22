@@ -445,13 +445,14 @@ test('saved levels land in the same place on the slower ladder', () => {
 });
 
 // Ride a song in simulated time with the real game and bonuses
-async function arcadeRide(level, seed, beats, { steer = true, seen = { sparks: 9, beam: 9, comet: 9 }, bot = 'perfect', watch = () => {} } = {}) {
+async function arcadeRide(level, seed, beats, { steer = true, seen = { sparks: 9, beam: 9, 'gem:bossa': 9, 'gem:double': 9, 'gem:rootless': 9, 'gem:guide': 9 }, bot = 'perfect', watch = () => {} } = {}) {
   const { Game } = await import('../js/game.js');
   const { Extras } = await import('../js/extras.js');
   const song = new Song({ startStage: level, rng: seeded(seed) });
   let now = 0;
   const log = [];
-  const conductor = { heardBeat: () => now, onLaneChange() {}, due: b => b - now < 0.05, chime(m) { log.push(['chime', now, m]); }, crack() { log.push(['crack', now]); }, clam() { log.push(['clam', now]); } };
+  const conductor = { heardBeat: () => now, onLaneChange() {}, due: b => b - now < 0.05, chime(m) { log.push(['chime', now, m]); }, crack() { log.push(['crack', now]); }, clam() { log.push(['clam', now]); },
+    applyEffect(k) { const at = l => { const i = l.findIndex(e => e.beat >= now + 1); return i < 0 ? l.length : i; }; song.rewind(now + 2, at(song.comp), at(song.bass)); song.grant(k); song.ensure(now + 32); } };
   const game = new Game({ song, conductor, bot: steer ? 'perfect' : null });
   game.extras = new Extras({ song, game, conductor, rng: seeded(seed + 1), seen: { ...seen }, bot, onEvent: (t, d) => log.push([t, now, d]) });
   const starts = [];
@@ -484,24 +485,22 @@ test('bonuses stay in the gaps: on a beat, after a root, over before the next ca
       }
       const t = a.trail;
       for (let i = 1; i < t.length; i++) assert.ok(Math.abs(t[i].at - t[i - 1].at) <= 1, 'a lane at a time');
-      if (a.comet) assert.ok(a.comet.to <= a.gate.end);
     }
     assert.equal(game.stats.miss, 0, `level ${level + 1}: every root still reachable after a bonus`);
     assert.equal(game.stats.ahead, 0, 'following a trail is not being ahead');
   }
-  assert.deepEqual([...kinds].sort(), ['beam', 'comet', 'mix', 'sparks']);
+  assert.deepEqual([...kinds].sort(), ['beam', 'gem', 'mix', 'sparks']);
   assert.ok(clams > 0);
 });
 
 test('bonuses: catching them pays and leads into the pocket, ignoring them costs nothing', async () => {
   const good = await arcadeRide(22, 21, 400);
   const s = good.stats;
-  assert.ok(s.sparks > 10 && s.riffs > 3 && s.hops > 3 && s.comets > 0 && s.pockets > 0, JSON.stringify(s));
+  assert.ok(s.sparks > 10 && s.riffs > 3 && s.hops > 3 && s.gems > 0 && s.pockets > 0, JSON.stringify(s));
   assert.equal(good.log.filter(e => e[0] === 'clam').length, 0);
   const lazy = await arcadeRide(22, 21, 400, { bot: null });
   assert.equal(lazy.stats.riffs, 0);
   assert.equal(lazy.game.stats.miss, 0);
-  assert.equal(lazy.game.stats.hit, good.game.stats.hit, 'same roots either way');
   // what you catch is a note of the chord you're in
   for (const a of good.starts) for (const it of a.trail) assert.ok(a.gate.notes.some(n => pc(n) === pc(it.midi)));
 });
@@ -510,7 +509,7 @@ test('your bass holds the root while you chase sparks, and lets go when you move
   let held = 0;
   await arcadeRide(8, 33, 300, { watch: (game, now) => {
     const x = game.extras, a = x.active;
-    if (!a || !a.trail.length || now >= a.gate.end - 0.1) return;
+    if (!a || !a.roam || now >= a.gate.end - 0.1) return;
     assert.equal(x.bassLane({ first: false, owner: a.gate }), a.gate.lane);
     if (game.deg !== a.gate.lane) held++;
   } });
@@ -521,7 +520,7 @@ test('a new kind of bonus is introduced where there is time to take it in', asyn
   const { starts } = await arcadeRide(4, 41, 400, { seen: {} });
   const met = new Set();
   for (const a of starts) {
-    if (!met.has(a.kind)) {
+    if (!met.has(a.kind) && a.kind !== 'gem') {
       assert.ok(a.gate.end - a.gate.beat >= 3.6);
       for (const it of a.items) assert.ok(it.beat - a.gate.beat >= 2, 'not straight away');
     }
@@ -529,4 +528,74 @@ test('a new kind of bonus is introduced where there is time to take it in', asyn
   }
   assert.ok(met.size >= 3);
   assert.equal((await arcadeRide(0, 5, 200)).starts.length, 0, 'none on level 1');
+});
+
+test('gems: the band changes for a progression or two, then goes back by itself', async () => {
+  const { EFFECTS } = await import('../js/song.js');
+  for (const kind of Object.keys(EFFECTS)) for (const level of [8, 24, 38, 150]) {
+    const s = new Song({ startStage: level, rng: seeded(level + 3) }), st = LEVELS[level];
+    s.ensure(60);
+    const at = l => l.findIndex(e => e.beat >= 20);
+    s.rewind(22, at(s.comp), at(s.bass));
+    s.grant(kind);
+    s.ensure(400);
+    const on = s.phrases.filter(p => p.effect);
+    assert.equal(on.length, EFFECTS[kind].phrases);
+    assert.ok(on.every(p => p.effect === kind) && s.phrases[s.phrases.length - 1].effect === null);
+    const last = s.phrases.indexOf(on[on.length - 1]), after = s.phrases[last + 1];
+    const bpm = b => Math.round(60 / s.spbAt(b));
+    assert.equal(bpm(on[0].from), st.bpm * (kind === 'double' ? 2 : 1));
+    assert.equal(bpm(after.from), st.bpm, 'tempo comes back');
+    for (const p of on) for (const g of p.gates) {
+      assert.equal(g.beat % 4, 0);
+      if (g.free) { assert.ok(g.notes.length === 4, 'HOME stays whole'); continue; }
+      const heard = g.notes.map(n => pc(n - g.key - g.deg));
+      if (kind === 'rootless') assert.ok(g.notes.length === 3 && !heard.includes(0));
+      if (kind === 'guide') { const [t3, , t7] = CHORD_TONES[g.quality]; assert.deepEqual([...heard].sort((a, b) => a - b), [t3, t7].sort((a, b) => a - b)); }
+      if (kind === 'double') assert.ok(g.beat - g.call >= 2);
+      const bass = s.bass.filter(b => b.owner === g);
+      if (kind === 'bossa') {
+        assert.ok(bass.some(b => (b.beat - g.beat) % 4 === 1.5), 'the bossa bass');
+        for (const c of s.comp.filter(c => c.beat >= g.call && c.beat < g.end)) assert.equal(c.beat % 0.5, 0, 'straight eighths');
+      } else assert.ok(bass.every(b => b.beat % 2 === 0));
+    }
+    for (let i = 1; i < s.comp.length; i++) assert.ok(s.comp[i].beat - s.comp[i - 1].beat > 0.98, `${kind}, level ${level + 1}: piano hits too close`);
+    for (let i = 1; i < s.gates.length; i++) assert.ok(s.gates[i].beat > s.gates[i - 1].beat);
+  }
+});
+
+test('gems are a choice, one at a time, and a level change in between does no harm', async () => {
+  const offered = new Set(); let pairs = 0;
+  for (const [level, seed] of [[12, 3], [24, 8], [38, 4], [60, 6]]) {
+    const { starts, game, song } = await arcadeRide(level, seed, 900);
+    const gems = starts.filter(a => a.kind === 'gem');
+    assert.ok(gems.length >= 3, `level ${level + 1}: ${gems.length} gems in 900 beats`);
+    for (const a of gems) {
+      assert.equal(a.gate.phrase.effect, null, 'none while one is working');
+      if (a.items.length > 1) { pairs++; assert.notEqual(a.items[0].gem, a.items[1].gem); assert.equal(a.items.filter(i => i.state === 'caught').length, 1); }
+      for (const it of a.items) { offered.add(it.gem); assert.notEqual(it.lane, a.gate.lane, 'never in your way'); }
+    }
+    assert.equal(game.stats.miss, 0);
+    assert.ok(song.phrases.some(p => p.effect));
+    // Left alone, nothing happens
+    const lazy = await arcadeRide(level, seed, 500, { bot: null });
+    assert.ok(lazy.starts.some(a => a.kind === 'gem'));
+    assert.ok(lazy.song.phrases.every(p => !p.effect));
+  }
+  assert.deepEqual([...offered].sort(), ['bossa', 'double', 'guide', 'rootless']);
+  assert.ok(pairs > 0, 'sometimes two to choose from');
+  const s = new Song({ startStage: 24, rng: seeded(2) });
+  s.ensure(60); s.rewind(20, s.comp.findIndex(c => c.beat >= 18), s.bass.findIndex(b => b.beat >= 18)); s.grant('bossa'); s.ensure(60);
+  const at = l => l.findIndex(e => e.beat >= 24);
+  s.rewind(26, at(s.comp), at(s.bass)); s.setLevel(25); s.ensure(300);
+  assert.equal(s.phrases.filter(p => p.effect === 'bossa').length, 2, 'replanning keeps what the gem promised');
+});
+
+test('the coach ignores what you do on a dare', async () => {
+  const { Game } = await import('../js/game.js');
+  const game = new Game({ song: new Song({ startStage: 20, rng: seeded(4) }), conductor: { heardBeat: () => 0, onLaneChange() {} }, adaptive: true });
+  for (let i = 0; i < 8; i++) game.coach({ stage: 20, mult: 2 }, 'miss');
+  assert.equal(game.target, 20);
+  for (let i = 0; i < 3; i++) game.coach({ stage: 20, mult: 1 }, 'miss');
+  assert.equal(game.target, 19);
 });

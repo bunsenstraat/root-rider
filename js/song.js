@@ -12,13 +12,27 @@
 // Each key starts with a free "home" chord: the tonic, with the bass on it
 // whatever lane you're in, so you know where I is before the band moves.
 
-import { PROGRESSIONS, MINOR_PROGS, planPositions, pc, chordSymbol, romanFor, secondaryOf, keyName, colourChord, laneName, laneRoot, laneChordName, COLOUR_QUALITY } from './theory.js';
+import { PROGRESSIONS, MINOR_PROGS, planPositions, pc, chordSymbol, romanFor, secondaryOf, keyName, colourChord, laneName, laneRoot, laneChordName, COLOUR_QUALITY, CHORD_TONES } from './theory.js';
 import { STAGES } from './stages.js';
 
 // Generator state that a rewind restores (the level itself is not: that's
 // what the caller is changing)
+// What a gem does to the band, for a couple of progressions (extras.js):
+//   double    twice the tempo (once: it's a dash), called at least two beats
+//             early because those beats are short
+//   bossa     straight eighths, a bossa bass line; same tempo
+//   rootless  the piano leaves out the root
+//   guide     only the guide tones: the 3rd and the 7th (or 6th, or the 4th
+//             of a sus chord)
+// `mult`: what a root is worth meanwhile. HOME chords stay whole.
+export const EFFECTS = {
+  double: { phrases: 1, mult: 2 }, bossa: { phrases: 2, mult: 1 },
+  rootless: { phrases: 2, mult: 1.5 }, guide: { phrases: 2, mult: 2 },
+};
+export const MAX_DOUBLE_BPM = 208;
+
 const SNAP_FIELDS = ['stageGates', 'stagePhrases', 'key', 'phrasesInKey', 'nextGate', 'prevVoicing', 'lastProg',
-  'open', 'forceKeyChange', 'firstPhrase', 'repeatLeft', 'scriptIdx', 'laneOrder', 'lastColours'];
+  'open', 'forceKeyChange', 'firstPhrase', 'repeatLeft', 'scriptIdx', 'laneOrder', 'lastColours', 'effect'];
 
 export class Song {
   // script: optional fixed phrases to play first (the tutorial); each is
@@ -27,6 +41,7 @@ export class Song {
   // only implied (you supply it)
   constructor({ startStage = 0, rng = Math.random, stages = STAGES, script = null, rootless = false, labelMode = null } = {}) {
     this.labelMode = labelMode; // the player's choice; null follows the ladder
+    this.effect = null;         // { kind, left }: a gem's effect on the phrases to come
     this.laneOrder = null;      // this key's lanes, left to right
     this.rng = rng;
     this.rootless = rootless;
@@ -90,6 +105,16 @@ export class Song {
     this.stageGates = 0;
     this.stagePhrases = 0;
     if (lanesChange) { this.forceKeyChange = true; this.repeatLeft = 0; }
+  }
+
+  // Pick up a gem: from the next phrase that's generated (rewind first)
+  grant(kind) { this.effect = { kind, left: EFFECTS[kind].phrases }; }
+  canDouble() { return this.stages[this.stageIdx].bpm * 2 <= MAX_DOUBLE_BPM; }
+
+  // The phrase the band is playing at a beat (its groove, its effect)
+  phraseAt(beat) {
+    for (let i = this.phrases.length - 1; i >= 0; i--) if (this.phrases[i].from <= beat) return this.phrases[i];
+    return null;
   }
 
   // What the lanes say at a rung, and what the road is made of. A change of
@@ -185,6 +210,8 @@ export class Song {
       }
       this.repeatLeft = (st.repeats || 1) - 1;
     }
+    const effect = !spec && this.effect ? this.effect.kind : null;
+    if (effect) this.effect = this.effect.left > 1 ? { kind: effect, left: this.effect.left - 1 } : null;
     const newStage = this.stagePhrases === 0;
     this.firstPhrase = false;
 
@@ -214,10 +241,12 @@ export class Song {
     // How early the piano calls each chord. The first chord of a progression
     // you haven't heard yet can't be predicted, so it always gets at least
     // two beats; after that, knowing the progression is the point.
+    // An anticipation is an eighth early: swung a third of a beat, straight a half
+    const lead = effect === 'double' ? Math.max(st.lead, 2) : effect === 'bossa' && st.lead < 1 ? 0.5 : st.lead;
     const leads = chords.map((c, i) => {
       if (c.free) return 0;
       const first = i === 0 || chords[i - 1].free;
-      return first && !repeat ? Math.max(st.lead, Math.min(2, st.barsPerChord * 4 - 2)) : st.lead;
+      return first && !repeat ? Math.max(lead, Math.min(2, st.barsPerChord * 4 - 2)) : lead;
     });
 
     // The previous chord keeps at least two beats before this phrase is
@@ -225,9 +254,10 @@ export class Song {
     while (this.open && this.nextGate - leads[0] < this.open.beat + 2) this.nextGate += 4;
 
     // Tempo for this phrase, from the bar its first chord is called in
-    const bpm = Math.min(st.maxBpm || 999, st.bpm + st.ramp * this.stagePhrases);
+    const bpm = Math.min(st.maxBpm || 999, st.bpm + st.ramp * this.stagePhrases) * (effect === 'double' ? 2 : 1);
     const firstCall = this.nextGate - leads[0];
-    this.setTempo(Math.floor(firstCall / 4) * 4, bpm);
+    const from = Math.floor(firstCall / 4) * 4;
+    this.setTempo(from, bpm);
 
     // The piano voice-leads the whole phrase in A/B/C positions (in hard
     // mode without the left-hand root)
@@ -245,7 +275,7 @@ export class Song {
     const L = st.barsPerChord * 4;
     const phrase = {
       name: progName, key: this.key, minor, keyName: keyName(this.key, minor), gates: [], snap,
-      repeat, willRepeat: this.repeatLeft > 0,
+      repeat, willRepeat: this.repeatLeft > 0, effect, from,
     };
     let g = this.nextGate;
     chords.forEach((c, i) => {
@@ -255,7 +285,13 @@ export class Song {
       }
       const call = g - leads[i];
       const v = voicings[i];
-      const notes = st.rootInComp && !this.rootless ? [v.root, ...v.upper] : v.upper.slice();
+      const rootless = this.rootless || (effect === 'rootless' && !c.free);
+      let notes = st.rootInComp && !rootless ? [v.root, ...v.upper] : v.upper.slice();
+      const guide = effect === 'guide' && !c.free;
+      if (guide) {
+        const [third, , seventh] = CHORD_TONES[c.q];
+        notes = v.upper.filter(n => [third, seventh].includes(pc(n - this.key - c.deg)));
+      }
       const gate = {
         idx: this.gates.length,
         beat: g, call, end: null,
@@ -273,7 +309,8 @@ export class Song {
         stageStart: newStage && i === 0,
         keyStart: keyChange && i === 0,
         notes,
-        form: v.form,
+        form: v.form, rootless, guide,
+        mult: effect ? EFFECTS[effect].mult : 1,
         phrase,
         phraseEnd: i === chords.length - 1,
         tut: spec ? (spec.modes ? spec.modes[i] : spec.mode) : null,
@@ -311,13 +348,15 @@ export class Song {
 
     // Comping, in swing time: the call (on a beat, or pushed a swung eighth
     // early), then each bar's downbeat and its swung "and of 2" — the
-    // Charleston rhythm.
-    const SWUNG = 2 / 3;
+    // Charleston rhythm. In bossa the eighths are straight, and 4 gets a hit.
+    const bossa = gate.phrase.effect === 'bossa';
+    const eighth = bossa ? 1 / 2 : 2 / 3;
     const hits = [{ b: call, vel: 0.95 }];
     for (let bar = Math.floor(call / 4) * 4; bar < end; bar += 4) {
       if (bar > call + 0.99) hits.push({ b: bar, vel: 0.7 });
-      const off = bar + 1 + SWUNG;
+      const off = bar + 1 + eighth;
       if (off > call + 0.99) hits.push({ b: off, vel: 0.5 });
+      if (bossa && bar + 3 > call + 0.99) hits.push({ b: bar + 3, vel: 0.45 });
     }
     // Leave a beat clear before the next chord is called: the "and of 2" and
     // a new chord right on 3 sound like two chords fired at once
@@ -332,9 +371,12 @@ export class Song {
     // bass is still yours — hold the old root like a real bassist and move
     // on the downbeat, or move early if you've heard it. `gate` on each
     // event is the chord sounding at that moment.
-    for (let b = beat; b < next.beat - 0.01; b += 2) {
+    // Bossa: 1, the "and of 2", 3, the "and of 4".
+    const line = [];
+    for (let b = beat; b < next.beat - 0.01; b += 2) line.push(...(bossa ? [b, b + 1.5] : [b]));
+    line.forEach((b, i) => {
       const sounding = b >= next.call - 1e-9 ? next : gate;
-      this.bass.push({ beat: b, dur: Math.min(2, next.beat - b) - 0.05, gate: sounding, owner: gate, first: b === beat });
-    }
+      this.bass.push({ beat: b, dur: Math.min(2, (line[i + 1] ?? next.beat) - b) - 0.05, gate: sounding, owner: gate, first: b === beat });
+    });
   }
 }

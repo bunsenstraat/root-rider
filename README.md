@@ -58,7 +58,12 @@ switch back (`js/extras.js`, looks in `js/arcade.js`):
   you're in, the whole trail is a *riff*. Later there are **clams** (wrong
   notes) where you'd end up by not steering.
 - **Beams** on beats 2 and 4: hop them in time and you hit the snare.
-- **Comets** cross the sky: tap one before it's gone.
+- **Gems** are a dare: steer into one and the band changes from the next
+  progression, then goes back by itself. *Double time*: one progression at
+  twice the tempo (×2). *Bossa*: straight eighths, clave and a bossa bass
+  line at the same tempo, for two. *Rootless* (×1.5) and *guide tones only*,
+  just the 3rd and 7th (×2), for two. Sometimes there are two to choose
+  from. The coach ignores the hard ones.
 - **In the pocket:** roots and bonuses charge the sun; when it's full, four
   bars of double points, and the city goes off.
 
@@ -148,7 +153,7 @@ only *reacts* fares on each rung: fine up to Night Shift; to stay in
 
 ### Controls
 
-- **Bonuses:** swipe up (Space or ↑) hops a beam; tap a comet (or press C).
+- **Bonuses:** swipe up (Space or ↑) hops a beam; steer into a gem to take it.
 - **Phone:** swipe left/right (one lane per swipe step), or tap a lane.
 - **Keyboard:** ← → or A D; 1–7 jumps straight to that scale step (press
   again to toggle neighbours: 1 = I ↔ I6, 5 = V ↔ Vsus, 2 = ii ↔ ♭II);
