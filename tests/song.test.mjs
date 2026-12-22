@@ -443,3 +443,90 @@ test('saved levels land in the same place on the slower ladder', () => {
   assert.equal(fromV5(fromV4(24)), fromV5(26));
   for (let i = 1; i < 109; i++) assert.ok(fromV5(i) >= fromV5(i - 1));
 });
+
+// Ride a song in simulated time with the real game and bonuses
+async function arcadeRide(level, seed, beats, { steer = true, seen = { sparks: 9, beam: 9, comet: 9 }, bot = 'perfect', watch = () => {} } = {}) {
+  const { Game } = await import('../js/game.js');
+  const { Extras } = await import('../js/extras.js');
+  const song = new Song({ startStage: level, rng: seeded(seed) });
+  let now = 0;
+  const log = [];
+  const conductor = { heardBeat: () => now, onLaneChange() {}, due: b => b - now < 0.05, chime(m) { log.push(['chime', now, m]); }, crack() { log.push(['crack', now]); }, clam() { log.push(['clam', now]); } };
+  const game = new Game({ song, conductor, bot: steer ? 'perfect' : null });
+  game.extras = new Extras({ song, game, conductor, rng: seeded(seed + 1), seen: { ...seen }, bot, onEvent: (t, d) => log.push([t, now, d]) });
+  const starts = [];
+  for (; now < beats; now += 0.02) {
+    song.ensure(now + 32);
+    const was = game.extras.active;
+    game.update();
+    if (game.extras.active && game.extras.active !== was) starts.push(game.extras.active);
+    watch(game, now);
+  }
+  return { song, game, log, starts, stats: game.extras.stats };
+}
+
+test('bonuses stay in the gaps: on a beat, after a root, over before the next call', async () => {
+  const kinds = new Set();
+  let clams = 0;
+  for (const [level, seed] of [[4, 3], [8, 5], [22, 7], [36, 9], [60, 11], [90, 13], [140, 15]]) {
+    const { starts, game } = await arcadeRide(level, seed, 260);
+    assert.ok(starts.length >= 8, `level ${level + 1}: ${starts.length} bonuses`);
+    for (const a of starts) {
+      kinds.add(a.kind);
+      assert.ok(['hit', 'ahead', 'free'].includes(a.gate.result));
+      assert.ok(!(a.gate.free && a.gate.labelMode === 'shuffled'), 'a shuffled HOME is for reading');
+      for (const it of a.items) {
+        if (it.type === 'clam') clams++;
+        assert.equal(it.beat % 1, 0);
+        assert.ok(it.beat > a.gate.beat && it.beat <= a.gate.end - 0.7, `level ${level + 1}: at ${it.beat}, call at ${a.gate.end}`);
+        if (it.type === 'beam') assert.equal(it.beat % 2, 1, 'beams on 2 and 4');
+        else assert.ok(a.gate.lanes.includes(it.lane));
+      }
+      const t = a.trail;
+      for (let i = 1; i < t.length; i++) assert.ok(Math.abs(t[i].at - t[i - 1].at) <= 1, 'a lane at a time');
+      if (a.comet) assert.ok(a.comet.to <= a.gate.end);
+    }
+    assert.equal(game.stats.miss, 0, `level ${level + 1}: every root still reachable after a bonus`);
+    assert.equal(game.stats.ahead, 0, 'following a trail is not being ahead');
+  }
+  assert.deepEqual([...kinds].sort(), ['beam', 'comet', 'mix', 'sparks']);
+  assert.ok(clams > 0);
+});
+
+test('bonuses: catching them pays and leads into the pocket, ignoring them costs nothing', async () => {
+  const good = await arcadeRide(22, 21, 400);
+  const s = good.stats;
+  assert.ok(s.sparks > 10 && s.riffs > 3 && s.hops > 3 && s.comets > 0 && s.pockets > 0, JSON.stringify(s));
+  assert.equal(good.log.filter(e => e[0] === 'clam').length, 0);
+  const lazy = await arcadeRide(22, 21, 400, { bot: null });
+  assert.equal(lazy.stats.riffs, 0);
+  assert.equal(lazy.game.stats.miss, 0);
+  assert.equal(lazy.game.stats.hit, good.game.stats.hit, 'same roots either way');
+  // what you catch is a note of the chord you're in
+  for (const a of good.starts) for (const it of a.trail) assert.ok(a.gate.notes.some(n => pc(n) === pc(it.midi)));
+});
+
+test('your bass holds the root while you chase sparks, and lets go when you move for the next chord', async () => {
+  let held = 0;
+  await arcadeRide(8, 33, 300, { watch: (game, now) => {
+    const x = game.extras, a = x.active;
+    if (!a || !a.trail.length || now >= a.gate.end - 0.1) return;
+    assert.equal(x.bassLane({ first: false, owner: a.gate }), a.gate.lane);
+    if (game.deg !== a.gate.lane) held++;
+  } });
+  assert.ok(held > 0, 'the bike really was elsewhere');
+});
+
+test('a new kind of bonus is introduced where there is time to take it in', async () => {
+  const { starts } = await arcadeRide(4, 41, 400, { seen: {} });
+  const met = new Set();
+  for (const a of starts) {
+    if (!met.has(a.kind)) {
+      assert.ok(a.gate.end - a.gate.beat >= 3.6);
+      for (const it of a.items) assert.ok(it.beat - a.gate.beat >= 2, 'not straight away');
+    }
+    met.add(a.kind);
+  }
+  assert.ok(met.size >= 3);
+  assert.equal((await arcadeRide(0, 5, 200)).starts.length, 0, 'none on level 1');
+});

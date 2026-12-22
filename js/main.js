@@ -4,6 +4,7 @@ import { audio } from './audio.js';
 import { Song } from './song.js';
 import { Conductor } from './conductor.js';
 import { Game } from './game.js';
+import { Extras } from './extras.js';
 import { World } from './scene.js';
 import { LEVELS, SECTIONS, describeStep, fromV4, fromV5 } from './stages.js';
 import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions, spellChordNote, spellDegree, keyName, laneName, laneRoot } from './theory.js';
@@ -187,6 +188,10 @@ $('sf2RemoveBtn').onclick = async () => {
 $('rootlessToggle').checked = !!settings.rootless;
 $('rootlessToggle').onchange = () => { settings.rootless = $('rootlessToggle').checked; saveSettings(); };
 
+// The arcade bits
+$('bonusToggle').checked = settings.bonuses !== false;
+$('bonusToggle').onchange = () => { settings.bonuses = $('bonusToggle').checked; saveSettings(); };
+
 // What the lanes say: follow the ladder, or always the same
 $('labelMode').value = settings.labelMode || '';
 $('labelMode').onchange = () => { settings.labelMode = $('labelMode').value; saveSettings(); };
@@ -267,8 +272,12 @@ async function startRide(stageIdx, { tutorial: tut = false, picked: pick = false
   song = tutorial
     ? new Song({ stages: [TUTORIAL_STAGE], script })
     : new Song({ startStage: stageIdx, rootless: !!settings.rootless, labelMode: settings.labelMode || null });
-  conductor = new Conductor(song, { getDegree: () => game.deg, calib: settings.calib });
+  conductor = new Conductor(song, { getDegree: ev => (game.extras ? game.extras.bassLane(ev) : game.deg), calib: settings.calib });
   game = new Game({ song, conductor, bot: BOT, adaptive: !tutorial && forcedLevel === null || params.has('adaptive'), scoreMult: !tutorial && settings.rootless ? 1.5 : 1, onEvent });
+  if (!tutorial && settings.bonuses !== false) {
+    settings.met = settings.met || {};
+    game.extras = new Extras({ song, game, conductor, onEvent: onExtra, seen: settings.met, bot: BOT });
+  }
   song.ensure(16);
   shownKey = null;
   ccPrev = null;
@@ -392,6 +401,46 @@ function onEvent(type, data) {
       show('tutDone');
     }, 2600);
   }
+}
+
+// ── ARCADE BITS ──
+const HOW = {
+  sparks: () => 'Fly through the sparks!',
+  beam: () => (touchy() ? 'Swipe up to hop, right on the beat!' : 'Space or ↑ to hop, right on the beat!'),
+  comet: () => (touchy() ? 'A comet! Tap it!' : 'A comet! Click it, or press C!'),
+  mix: () => 'Sparks, then hop!',
+};
+let hintTimer = null;
+function flashHint(text, ms = 2600) {
+  $('hint').textContent = text;
+  $('hint').classList.remove('hidden');
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => $('hint').classList.add('hidden'), ms);
+}
+
+function onExtra(type, data) {
+  world.arcade.event(type, data);
+  if (type === 'start') {
+    // Say what to do the first few times, then trust the player
+    if (data.seen < 3) flashHint(HOW[data.kind]());
+    else if (data.clam && (settings.met.clam || 0) < 3) flashHint('Mind the clam!');
+    if (data.clam) settings.met.clam = (settings.met.clam || 0) + 1;
+    return;
+  }
+  if (type === 'pocket') { conductor.pocket = true; popBonus('In the pocket! ×2', true); }
+  else if (type === 'riff') popBonus(`Riff! +${data.points}`);
+  else if (type === 'beam') popBonus(`Backbeat! +${data.points}`);
+  else if (type === 'comet') popBonus(`Comet! +${data.points}`, true);
+  else if (type === 'clam') popBonus('Clam!');
+  updateHud();
+}
+
+function popBonus(text, big = false) {
+  const el = $('bonus');
+  el.textContent = text;
+  el.className = '';
+  void el.offsetWidth;
+  el.className = big ? 'show big' : 'show';
 }
 
 function showSign(html) {
@@ -528,9 +577,20 @@ function updateHud() {
     const v = f[i];
     return `<i class="${v === undefined ? '' : v === 1 ? 'ok' : v > 0 ? 'late' : 'miss'}"></i>`;
   }).join('');
+  const x = game.extras;
+  $('mult').textContent = `×${game.mult * (x && x.pocket ? 2 : 1)}`;
+  $('hud').classList.toggle('pocket', !!(x && x.pocket));
   // The bar: how far up the whole ladder you are (or through the tutorial)
   const done = game.stats.hit + game.stats.late + game.stats.miss;
   $('stageFill').style.width = tutorial ? `${Math.min(100, (done / tutChords) * 100)}%` : `${((game.stage + 1) / LEVELS.length) * 100}%`;
+}
+
+function bonusLine() {
+  if (!game.extras) return '';
+  const b = game.extras.stats;
+  const parts = [[b.sparks, 'spark'], [b.riffs, 'riff'], [b.hops, 'backbeat hop'], [b.comets, 'comet']].filter(p => p[0]).map(([n, w]) => `${n} ${w}${n > 1 ? 's' : ''}`);
+  if (b.pockets) parts.push(`${b.pockets}× in the pocket`);
+  return parts.length ? `<br>Bonus <b>${b.points.toLocaleString()}</b>: ${parts.join(' · ')}` : '';
 }
 
 function showResults() {
@@ -542,7 +602,8 @@ function showResults() {
   $('resScore').textContent = game.score.toLocaleString();
   const startedAt = song.gates.length ? song.gates[0].stage : game.stage;
   $('resLines').innerHTML = `Level <b>${startedAt + 1}</b> → peak <b>${game.peak + 1}</b> → ended on <b>${game.stage + 1}</b> · ${LEVELS[game.stage].section}, ${LEVELS[game.stage].bpm} bpm<br>`
-    + `${total} chords · ${s.hit} on the root${s.ahead ? ` (${s.ahead} ahead of the band)` : ''} · ${s.late} late · ${s.miss} missed · best run ${game.bestCombo}`;
+    + `${total} chords · ${s.hit} on the root${s.ahead ? ` (${s.ahead} ahead of the band)` : ''} · ${s.late} late · ${s.miss} missed · best run ${game.bestCombo}`
+    + bonusLine();
 
   const degs = Object.keys(s.byDeg).map(Number).sort((a, b) => a - b);
   let html = '<h3>Your ears, by degree</h3>';
@@ -570,15 +631,19 @@ function showResults() {
 // ── INPUT ──
 const SWIPE = 34;
 let ptr = null;
+const hop = () => { if (game && game.extras) game.extras.hop(); };
 $('touch').addEventListener('pointerdown', e => {
   if (state === 'calib') { calTap(); return; }
   if (state !== 'playing' || !game) return;
-  ptr = { id: e.pointerId, x0: e.clientX, moved: false };
+  ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, hopped: false };
   $('touch').setPointerCapture(e.pointerId);
 });
 $('touch').addEventListener('pointermove', e => {
   if (!ptr || e.pointerId !== ptr.id || !game) return;
   let dx = e.clientX - ptr.x0;
+  // Up: hop (once per swipe)
+  const up = ptr.y0 - e.clientY;
+  if (!ptr.hopped && up >= SWIPE && up > Math.abs(dx)) { ptr.hopped = ptr.moved = true; hop(); }
   while (Math.abs(dx) >= SWIPE) {
     const dir = Math.sign(dx);
     game.step(dir);
@@ -590,6 +655,9 @@ $('touch').addEventListener('pointermove', e => {
 $('touch').addEventListener('pointerup', e => {
   if (!ptr || e.pointerId !== ptr.id) return;
   if (!ptr.moved && game && state === 'playing') {
+    // On the comet? Generous: it's a moving target
+    const c = world.arcade.cometScreen();
+    if (c && game.extras && Math.hypot(c.x - e.clientX, c.y - e.clientY) < 75 && game.extras.catchComet()) { ptr = null; return; }
     const xs = world.laneScreenXs();
     let best = 0;
     xs.forEach((x, i) => { if (Math.abs(x - e.clientX) < Math.abs(xs[best] - e.clientX)) best = i; });
@@ -611,6 +679,8 @@ document.addEventListener('keydown', e => {
   if (state !== 'playing' || !game || e.repeat) return;
   if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); game.step(-1); }
   else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); game.step(1); }
+  else if (e.code === 'Space' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { e.preventDefault(); hop(); }
+  else if ((e.key === 'c' || e.key === 'C') && game.extras) game.extras.catchComet();
   else if (/^[1-7]$/.test(e.key)) game.jumpToScaleDegree(parseInt(e.key));
 });
 
@@ -695,12 +765,14 @@ function frame(now) {
     if (cur && cur.key !== shownKey) { shownKey = cur.key; world.setKey(cur.key); }
   }
 
-  world.update(dt, { beat, gates, lanes, deg });
+  world.update(dt, { beat, gates, lanes, deg, extras: game && state !== 'title' ? game.extras : null });
   if (state === 'playing') updateHudLive();
   requestAnimationFrame(frame);
 }
 let lastCombo = -1;
 function updateHudLive() {
+  const pocket = !!(game.extras && game.extras.pocket);
+  if (conductor.pocket !== pocket) { conductor.pocket = pocket; updateHud(); }
   if (game.combo !== lastCombo) { lastCombo = game.combo; updateHud(); }
 }
 requestAnimationFrame(frame);

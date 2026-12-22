@@ -49,6 +49,24 @@ stakes, nothing saved to your mastery.
 - Combo multiplier up to ×4. LATE (fixed within the grace window) keeps
   your combo at half points.
 
+### Bonuses
+
+Little arcade moments in the gaps of the music, to make you switch and
+switch back (`js/extras.js`, looks in `js/arcade.js`):
+
+- **Sparks:** a trail to fly through; each one plays a note of the chord
+  you're in, the whole trail is a *riff*. Later there are **clams** (wrong
+  notes) where you'd end up by not steering.
+- **Beams** on beats 2 and 4: hop them in time and you hit the snare.
+- **Comets** cross the sky: tap one before it's gone.
+- **In the pocket:** roots and bonuses charge the sun; when it's full, four
+  bars of double points, and the city goes off.
+
+They appear only after a root you got right, are over before the piano
+calls the next chord, never count for the coach, and while you chase
+sparks your bass holds the root. A trail says nothing about the next chord.
+The title screen can switch them off.
+
 ### It grows with you
 
 No game over, no shields. It's practice, not a reflex test: ride as long
@@ -130,6 +148,7 @@ only *reacts* fares on each rung: fine up to Night Shift; to stay in
 
 ### Controls
 
+- **Bonuses:** swipe up (Space or ↑) hops a beam; tap a comet (or press C).
 - **Phone:** swipe left/right (one lane per swipe step), or tap a lane.
 - **Keyboard:** ← → or A D; 1–7 jumps straight to that scale step (press
   again to toggle neighbours: 1 = I ↔ I6, 5 = V ↔ Vsus, 2 = ii ↔ ♭II);

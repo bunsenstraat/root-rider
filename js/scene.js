@@ -7,6 +7,7 @@
 
 import * as THREE from '../vendor/three.module.min.js';
 import { NUMERALS, laneName } from './theory.js';
+import { Arcade } from './arcade.js';
 
 const D = 7;          // world units per beat
 const W = 2.4;        // lane width
@@ -43,6 +44,7 @@ export class World {
     this.buildBike();
     this.buildParticles();
     this.buildRings();
+    this.arcade = new Arcade(this, D, laneX);
     this.gateVisuals = [];
     this.gatePool = [];
     this.textures = new Map();
@@ -101,16 +103,16 @@ export class World {
       new THREE.MeshBasicMaterial({ color: 0x07040f, fog: false }),
       n,
     );
-    const m = new THREE.Matrix4();
+    this.towers = [];
     for (let i = 0; i < n; i++) {
       const x = (i / n - 0.5) * 900 + (Math.random() - 0.5) * 8;
       const h = 8 + Math.pow(Math.random(), 2.2) * 70;
       const w = 6 + Math.random() * 14;
-      m.compose(new THREE.Vector3(x, h / 2 - 4, -420 - Math.random() * 40), new THREE.Quaternion(), new THREE.Vector3(w, h, w));
-      city.setMatrixAt(i, m);
+      this.towers.push({ x, h, w, z: -420 - Math.random() * 40, phase: Math.random() });
     }
     city.renderOrder = -8;
     this.city = city;
+    this.poseCity(0, 0);
     this.scene.add(city);
 
     // Stars
@@ -127,6 +129,19 @@ export class World {
     this.scene.add(this.stars);
   }
 
+  // The skyline breathes with the beat, and in the pocket it's an equaliser
+  poseCity(beat, pocket) {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion();
+    this.towers.forEach((t, i) => {
+      const ph = beat * (i % 3 === 0 ? 1 : i % 3 === 1 ? 0.5 : 2) + (i % 3) * 0.25;
+      const kick = Math.exp(-(ph - Math.floor(ph)) * 3.5);
+      const h = t.h * (1 + 0.035 * kick) + pocket * (6 + 26 * t.phase) * kick;
+      m.compose(new THREE.Vector3(t.x, h / 2 - 4, t.z), q, new THREE.Vector3(t.w, h, t.w));
+      this.city.setMatrixAt(i, m);
+    });
+    this.city.instanceMatrix.needsUpdate = true;
+  }
+
   // The road and the ground are one big plane drawn by a shader: lanes,
   // dashed dividers, beat lines and bar lines all come from world position,
   // so the plane just follows the camera.
@@ -136,12 +151,12 @@ export class World {
         uHalf: { value: this.roadHalf }, uW: { value: W }, uD: { value: D },
         uColor: { value: this.color.clone() }, uPulse: { value: 0 }, uBarPulse: { value: 0 },
         uFog: { value: FOG.clone() }, uFogNear: { value: 50 }, uFogFar: { value: 175 },
-        uBikeX: { value: 0 }, uBikeZ: { value: 0 },
+        uBikeX: { value: 0 }, uBikeZ: { value: 0 }, uPocket: { value: 0 },
       },
       vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `
         uniform float uHalf, uW, uD, uPulse, uBarPulse, uFogNear, uFogFar, uBikeX, uBikeZ;
-        uniform vec3 uColor, uFog; varying vec3 vW;
+        uniform float uPocket; uniform vec3 uColor, uFog; varying vec3 vW;
         float line(float d, float w){ return 1.0 - smoothstep(w * 0.5, w, d); }
         void main(){
           float x = vW.x; float beat = -vW.z / uD; float ax = abs(x);
@@ -169,7 +184,9 @@ export class World {
           }
           // Edges
           float e = abs(ax - uHalf);
-          c += uColor * (line(e, 0.22) * 1.4 + exp(-e * 2.5) * 0.25) * (1.0 + uPulse * 0.5);
+          // In the pocket a rainbow runs down them, in time
+          vec3 rainbow = 0.55 + 0.45 * cos(6.2832 * (beat * 0.125 + vec3(0.0, 0.33, 0.67)));
+          c += mix(uColor, rainbow, uPocket * 0.85) * (line(e, 0.22) * 1.4 + exp(-e * 2.5) * 0.25) * (1.0 + uPulse * 0.5);
           float dist = length(vW - cameraPosition);
           float f = smoothstep(uFogNear, uFogFar, dist);
           gl_FragColor = vec4(mix(c, uFog, f), 1.0);
@@ -493,7 +510,7 @@ export class World {
     });
   }
 
-  update(dt, { beat, gates, lanes, deg }) {
+  update(dt, { beat, gates, lanes, deg, extras = null }) {
     this.beat = beat;
     this.lanes = lanes;
     const n = lanes.length;
@@ -526,8 +543,10 @@ export class World {
     const prevX = this.bikeX;
     this.bikeX += (tx - this.bikeX) * (1 - Math.exp(-dt * 16));
     this.bikeVX = (this.bikeX - prevX) / Math.max(dt, 1e-3);
-    this.bike.position.set(this.bikeX, 0.5 + this.pulse * 0.08, z);
-    this.bike.rotation.z = Math.max(-0.6, Math.min(0.6, -this.bikeVX * 0.045));
+    const hop = this.arcade.hop();
+    this.bike.position.set(this.bikeX, 0.5 + this.pulse * 0.08 + hop.y, z);
+    this.bike.rotation.z = Math.max(-0.6, Math.min(0.6, -this.bikeVX * 0.045)) + hop.roll;
+    this.bike.rotation.x = hop.y * 0.12;
     this.bike.rotation.y = Math.max(-0.25, Math.min(0.25, -this.bikeVX * 0.012));
     ru.uBikeX.value = this.bikeX;
     ru.uBikeZ.value = z;
@@ -557,6 +576,9 @@ export class World {
     this.sunMesh.position.set(0, 28, z - 470);
     this.sunMat.uniforms.uPulse.value = barPulse;
     this.city.position.set(0, 0, z);
+    this.poseCity(Math.max(0, beat), this.arcade.pocket);
+    this.city.material.color.setHex(0x07040f).lerp(this.color, this.arcade.pocket * 0.035);
+    ru.uPocket.value = this.arcade.pocket;
 
     // Pillars: one pair per bar, from just behind you to far ahead
     const firstBar = Math.floor(beat / 4) * 4;
@@ -574,6 +596,7 @@ export class World {
     this.pillarMat.color.copy(this.color).multiplyScalar(glow);
 
     this.updateGates(dt, beat, gates);
+    this.arcade.update(dt, beat, extras);
     this.updateParticles(dt);
     this.updateRings(dt);
     this.renderer.render(this.scene, this.camera);

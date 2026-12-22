@@ -124,6 +124,32 @@ class Audio {
     for (const a of order) this.piano.set(a, await this.renderPiano(a, sr));
   }
 
+  // A vibraphone-ish chime for the bonuses: two partials, struck softly
+  vibe(midi, when, level = 0.3) {
+    const ctx = this.ctx, f = midiToFreq(midi);
+    for (const [ratio, amp, ring] of [[1, 1, 1.1], [3.98, 0.22, 0.25]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f * ratio;
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.linearRampToValueAtTime(level * amp * 0.35, when + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + ring);
+      o.connect(g); g.connect(this.pianoBus);
+      o.start(when); o.stop(when + ring + 0.02);
+    }
+  }
+
+  // A clam: a dull little "bwup", no pitch to confuse the ear with
+  clam(when) {
+    const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(190, when);
+    o.frequency.exponentialRampToValueAtTime(60, when + 0.16);
+    g.gain.setValueAtTime(0.25, when);
+    g.gain.exponentialRampToValueAtTime(0.001, when + 0.18);
+    o.connect(g); g.connect(this.drumBus);
+    o.start(when); o.stop(when + 0.2);
+  }
+
   makeImpulse(seconds) {
     const sr = this.ctx.sampleRate;
     const n = Math.floor(sr * seconds);

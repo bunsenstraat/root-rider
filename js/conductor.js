@@ -93,10 +93,18 @@ export class Conductor {
     // Bass — you
     while (this.bassIdx < song.bass.length && this.at(song.bass[this.bassIdx].beat) < horizon) {
       const ev = song.bass[this.bassIdx++];
-      const deg = ev.gate.free ? 0 : this.getDegree();
+      const deg = ev.gate.free ? 0 : this.getDegree(ev);
       this.playBass(ev, deg, this.at(ev.beat));
     }
   }
+
+  // ── Sounds of the arcade bits (extras.js) ──
+  // Is this beat about to sound? (Then what happens on it can be on time.)
+  due(beat) { return this.at(beat) - audio.now < 0.05; }
+  // A chime on a beat, or right now
+  chime(midi, beat = null) { audio.vibe(midi, beat === null ? audio.now : Math.max(audio.now, this.at(beat)), 0.3); }
+  crack(beat) { audio.drum('snare', Math.max(audio.now, this.at(beat)), 0.5, 0); }
+  clam() { audio.clam(audio.now); }
 
   playBass(ev, deg, when) {
     const midi = bassMidi(ev.gate.key, laneRoot(deg));
@@ -156,6 +164,11 @@ export class Conductor {
       audio.drum('chick', t, 0.45, 0.3);
     }
     audio.drum('kick', t, b === 0 ? 0.55 : 0.3);
+    // In the pocket: the kit digs in
+    if (this.pocket) {
+      audio.drum('chick', t + spb * 2 / 3, 0.22, -0.3);
+      if (b % 2) audio.drum('snare', t, 0.16, 0.1);
+    }
     if (b === 3 && Math.random() < 0.3) audio.drum('snare', t + spb * 2 / 3, 0.18, -0.15);
     if (b === 1 && Math.random() < 0.12) audio.drum('snare', t + spb * 2 / 3, 0.14, -0.15);
     this.beatHits.push({ beat: n });

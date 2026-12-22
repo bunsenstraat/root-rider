@@ -27,6 +27,12 @@ button.primary {
 #score { font-size: 1.7rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 #combo { font-size: 0.95rem; opacity: 0.9; white-space: nowrap; }
 #mult { color: #ffd27a; font-weight: 800; }
+#bonus { font-weight: 800; font-size: 0.95rem; color: #ffd27a; opacity: 0; white-space: nowrap; text-shadow: 0 0 10px rgba(255,190,90,0.8); }
+#bonus.show { animation: bonus 1.3s ease-out forwards; }
+#bonus.big { font-size: 1.2rem; }
+@keyframes bonus { 0% { opacity: 0; transform: translateY(8px) scale(0.8); } 15% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-4px); } }
+#hud.pocket #mult { animation: pocketMult 0.6s ease-in-out infinite alternate; display: inline-block; }
+@keyframes pocketMult { from { transform: scale(1); } to { transform: scale(1.35); text-shadow: 0 0 16px #ffd27a; } }
 .hud-center { text-align: center; flex: 1; padding: 0 8px; }
 #stageName { font-weight: 800; font-size: 0.95rem; letter-spacing: 0.08em; text-transform: uppercase; }
 #keyName { font-size: 0.85rem; opacity: 0.85; margin-top: 2px; }
@@ -196,10 +202,10 @@ label.vol .volVal { width: 3em; text-align: left; font-variant-numeric: tabular-
 .kb .up { fill: #5fd3ff; }
 .kb .root { fill: #ffd27a; }
 .kb .c-mark { fill: #8a7fb0; font-size: 4px; }
-/* Landscape: the bike drives along the bottom middle, so the card moves to
-   the bottom-left corner, above the bass readout */
+/* Landscape: the bike drives along the bottom, home lane far left, so the
+   card goes up under the score */
 @media (min-aspect-ratio: 1/1) {
-  #chordCard { left: calc(14px + env(safe-area-inset-left)); transform: none; bottom: calc(56px + env(safe-area-inset-bottom)); width: min(34vw, 320px); }
+  #chordCard { left: calc(14px + env(safe-area-inset-left)); transform: none; top: 104px; bottom: auto; width: min(30vw, 320px); }
   #chordCard.fresh { animation: ccInL 0.35s ease-out; }
 }
 @keyframes ccInL { 0% { opacity: 0.2; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }

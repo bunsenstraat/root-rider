@@ -42,6 +42,7 @@ export class Game {
     this.stage = song.stageIdx;
     this.stats = { hit: 0, ahead: 0, late: 0, miss: 0, byDeg: {}, confusions: {} };
     this.lastBeat = 0;
+    this.extras = null; // the arcade bits, if they're on (extras.js)
   }
 
   get mult() { return Math.min(4, 1 + Math.floor(this.combo / 4)); }
@@ -51,7 +52,7 @@ export class Game {
     this.deg = deg;
     this.history.push({ beat: this.conductor.heardBeat(), deg });
     if (this.history.length > 64) this.history.splice(1, this.history.length - 64);
-    this.conductor.onLaneChange(deg);
+    if (!(this.extras && this.extras.roaming())) this.conductor.onLaneChange(deg);
     this.onEvent('move', { deg });
   }
 
@@ -106,6 +107,7 @@ export class Game {
       this.setDegree(next.lane, false);
     }
 
+    if (this.extras) this.extras.update(pb);
     if (this.bot) this.botSteer(pb);
 
     while (this.judgeIdx < song.gates.length) {
@@ -127,6 +129,7 @@ export class Game {
         if (home) this.score += 25;
         this.onEvent('judge', { gate: g, result: 'free', home });
         this.judgeIdx++;
+        if (this.extras && !g.tut) this.extras.onGate(g, 'free');
         continue;
       }
 
@@ -140,6 +143,7 @@ export class Game {
       g.result = result;
       g.got = atGate;
       this.record(g, result, atGate);
+      if (this.extras) this.extras.onGate(g, result);
       this.judgeIdx++;
       if (g.phraseEnd) this.onEvent('phrase', { gate: g });
       if (g.tutEnd) this.onEvent('tutorialDone', {});
@@ -154,7 +158,10 @@ export class Game {
     const prev = this.song.gates[g.idx - 1];
     if (!prev || prev.lane === g.lane) return false;
     if (this.laneAt(prev.beat + 0.01) !== prev.lane) return false;
-    return this.laneAt(g.call - 0.02) === g.lane;
+    if (this.laneAt(g.call - 0.02) !== g.lane) return false;
+    // Carried there by a trail of sparks? Then you have to have moved since
+    const last = this.history.filter(h => h.beat <= g.call - 0.02).pop();
+    return !prev.extraEnd || last.beat > prev.extraEnd + 0.05;
   }
 
   record(g, result, got) {
@@ -169,7 +176,7 @@ export class Game {
       const k = g.lane + '>' + got;
       s.confusions[k] = (s.confusions[k] || 0) + 1;
     } else {
-      points = Math.round({ ahead: 150, hit: 100, late: 50 }[result] * this.mult * this.scoreMult);
+      points = Math.round({ ahead: 150, hit: 100, late: 50 }[result] * this.mult * this.scoreMult * (this.extras && this.extras.pocket ? 2 : 1));
       this.score += points;
       this.combo++;
       this.bestCombo = Math.max(this.bestCombo, this.combo);
