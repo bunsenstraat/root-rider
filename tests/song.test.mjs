@@ -377,3 +377,43 @@ test('shuffled lanes: a new order with every key, and only then', () => {
   u.ensure(30); u.setLevel(start + 2); u.ensure(60);
   for (let i = 1; i < u.gates.length; i++) if (!u.gates[i].keyStart) assert.equal(u.gates[i].lanes, u.gates[i - 1].lanes);
 });
+
+// Ride with the coach changing levels as it does in play: replanning
+// whatever isn't scheduled yet
+function bumpyRide(seed, from = 0, to = LEVELS.length - 1, steps = 20) {
+  const rng = seeded(seed * 7919), s = new Song({ startStage: from + Math.floor(rng() * (to - from + 1)), rng });
+  let beat = 0;
+  for (let i = 0; i < steps; i++) {
+    beat += 4 + Math.floor(rng() * 30);
+    s.ensure(beat + 32);
+    const at = list => { const k = list.findIndex(e => e.beat >= beat); return k < 0 ? list.length : k; };
+    s.rewind(beat + 1, at(s.comp), at(s.bass));
+    s.setLevel(Math.max(from, Math.min(to, s.stageIdx + (rng() < 0.5 ? -1 : 1))));
+  }
+  s.ensure(beat + 40);
+  return s;
+}
+
+test('level changes never put another progression\'s chords in a repeat', () => {
+  // Night Shift: progressions repeat, and tempo steps don't start a new key
+  const from = LEVELS.findIndex(l => l.section === 'Night Shift');
+  for (let seed = 1; seed <= 150; seed++) for (const p of bumpyRide(seed, from, from + 5).phrases) {
+    const played = p.gates.filter(g => !g.free);
+    PROGRESSIONS[p.name].forEach(([deg, q], i) => {
+      const ok = [q, ...(q === 'Maj7' && deg === 0 ? ['6'] : []), ...(q === '7' && deg === 7 ? ['7sus4'] : [])];
+      assert.equal(played[i].deg, deg);
+      assert.ok(ok.includes(played[i].quality), `${p.name}: chord ${i + 1} is ${played[i].symbol}, wanted ${q}`);
+    });
+  }
+});
+
+test('the piano never plays two hits less than a beat apart', () => {
+  const check = (s, what) => {
+    for (let i = 1; i < s.comp.length; i++) {
+      const gap = s.comp[i].beat - s.comp[i - 1].beat;
+      assert.ok(gap > 0.98, `${what}: ${gap.toFixed(2)} beats between hits at ${s.comp[i].beat.toFixed(2)}`);
+    }
+  };
+  LEVELS.forEach((l, r) => { const s = new Song({ startStage: r, rng: seeded(40 + r) }); s.ensure(200); check(s, `level ${r + 1}`); });
+  for (let seed = 1; seed <= 20; seed++) check(bumpyRide(seed), `bumpy ride ${seed}`);
+});
