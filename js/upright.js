@@ -17,7 +17,7 @@ const TAU = Math.PI * 2;
 const db = x => Math.pow(10, x / 20);
 
 // The body's resonances: [Hz, width in octaves, dB]
-const BODY = [[62, 0.35, 2.5], [108, 0.3, 3.5], [185, 0.3, 2.5], [330, 0.35, 2], [560, 0.4, 3], [900, 0.45, 2]];
+const BODY = [[62, 0.35, 2.5], [108, 0.3, 3.5], [185, 0.3, 2.5], [330, 0.35, 2], [560, 0.4, 5], [900, 0.45, 5]];
 function body(f) {
   let g = 0;
   for (const [f0, w, a] of BODY) { const x = Math.log2(f / f0) / w; g += a * Math.exp(-x * x); }
@@ -29,7 +29,7 @@ export function renderUpright({ freq, sr, firm = 0.6, rng = Math.random, dur = 2
   const n = Math.floor(sr * dur), out = new Float32Array(n);
   const vary = x => (rng() * 2 - 1) * x;
   const pluck = 0.27 + vary(0.035);              // along the string: over the end of the fingerboard
-  const reach = (260 + 330 * firm) * (1 + vary(0.12)); // how far up a finger excites it, Hz
+  const reach = (280 + 350 * firm) * (1 + vary(0.12)); // how far up a finger excites it, Hz
   const ring = 1.5 * Math.pow(55 / freq, 0.35) * (1 + vary(0.08));
   const mwah = (0.7 + 0.8 * firm) * (1 + vary(0.25)), mwahAt = 0.07 + rng() * 0.03;
   const soft = 0.011 - 0.005 * firm;             // the finger rolling off, s
