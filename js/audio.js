@@ -123,6 +123,11 @@ class Audio {
       crash: () => this.renderCrash(sr),
       rim: () => this.renderRim(sr),
       shaker: () => this.renderShaker(sr),
+      surdo: () => this.renderTone(sr, 0.7, [[62, 1], [124, 0.35], [187, 0.12]], 0.6),
+      tamborim: () => this.renderTone(sr, 0.1, [[640, 1], [1270, 0.7], [2210, 0.5]], 0.05),
+      hat: () => this.renderHiss(sr, 0.06, 'highpass', 7500, 0.045),
+      dust: () => this.renderHiss(sr, 0.22, 'bandpass', 1500, 0.15),
+      crackle: () => this.renderCrackle(sr),
     };
     for (const [k, f] of Object.entries(drumJobs)) this.drums[k] = await f();
     const order = [...SAMPLE_ANCHORS].sort((a, b) => Math.abs(a - 60) - Math.abs(b - 60));
@@ -416,6 +421,48 @@ class Audio {
       g.gain.exponentialRampToValueAtTime(0.001, 0.085);
       n.connect(f); f.connect(g); g.connect(oac.destination);
       n.start(0);
+    });
+  }
+
+  // A few partials dying away together: skins
+  renderTone(sr, dur, partials, decay) {
+    return this.offline(dur, sr, oac => {
+      for (const [f, a] of partials) {
+        const o = oac.createOscillator(); o.frequency.setValueAtTime(f * 1.12, 0); o.frequency.exponentialRampToValueAtTime(f, 0.03);
+        const g = oac.createGain();
+        g.gain.setValueAtTime(0.0001, 0);
+        g.gain.linearRampToValueAtTime(a, 0.002);
+        g.gain.exponentialRampToValueAtTime(0.0005, decay);
+        o.connect(g); g.connect(oac.destination);
+        o.start(0); o.stop(dur);
+      }
+    });
+  }
+
+  // A burst of filtered noise: lo-fi hat and snare
+  renderHiss(sr, dur, type, freq, decay) {
+    return this.offline(dur, sr, oac => {
+      const n = this.noiseSource(oac, dur);
+      const f = oac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = 0.6;
+      const g = oac.createGain();
+      g.gain.setValueAtTime(1, 0);
+      g.gain.exponentialRampToValueAtTime(0.001, decay);
+      n.connect(f); f.connect(g); g.connect(oac.destination);
+      n.start(0);
+    });
+  }
+
+  // Dust on a record: a few ticks. One beat's worth, it overlaps the next
+  renderCrackle(sr) {
+    return this.offline(1, sr, oac => {
+      const b = oac.createBuffer(1, sr, sr), d = b.getChannelData(0);
+      for (let k = 0; k < 14; k++) {
+        const at = Math.floor(Math.random() * sr * 0.95), a = 0.2 + 0.8 * Math.random() ** 3;
+        for (let i = 0; i < 60; i++) d[at + i] += (Math.random() * 2 - 1) * a * Math.exp(-i / 12);
+      }
+      const s = oac.createBufferSource(); s.buffer = b;
+      const f = oac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 5000;
+      s.connect(f); f.connect(oac.destination); s.start(0);
     });
   }
 

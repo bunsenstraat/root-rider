@@ -1,0 +1,111 @@
+// Root Rider — grooves: what the drums, the bass and the piano's rhythm do in
+// each style. A style gem (EFFECTS in song.js) switches between them; the
+// chords and the tempo stay. Data and pure functions, no audio.
+//
+//   eighth  where the "and" of a beat falls: 2/3 swung, 1/2 straight
+//   touch   how firmly the piano plays, against swing
+//   comp    (bar number) → the piano's hits in a bar [beat, touch], at least
+//           a beat apart; a new chord's own hit comes on top
+//   bass    (bar of this chord, called) → [beat, step] in a bar. Steps are
+//           played only while you're in the chord's own lane; in any other
+//           you hear that lane's root, so you can always tell. `called`: the
+//           piano is already on the next chord. They never lead to the next
+//           root: that would give it away.
+//   drums   (beat number, hit, { pocket, rng, bpm }); hit(name, offset in
+//           beats, level, pan)
+//   bpm     [slowest, fastest] it feels good at
+
+const SWUNG = 2 / 3, LAZY = 0.58;
+
+export const GROOVES = {
+  // A light two-feel: ride with the swung skip, hi-hat foot on 2 and 4, a
+  // feathered kick, the odd snare comment
+  swing: {
+    eighth: SWUNG, touch: 1,
+    comp: () => [[0, 0.62], [1 + SWUNG, 0.5]],
+    bass: () => [[0, 'root'], [2, 'root']],
+    drums(n, hit, { pocket, rng }) {
+      const b = n % 4;
+      hit('ride', 0, b % 2 ? 0.5 : 0.38, 0.25);
+      if (b % 2) { hit('ride', SWUNG, 0.28, 0.25); hit('chick', 0, 0.45, 0.3); }
+      hit('kick', 0, b === 0 ? 0.55 : 0.3);
+      if (pocket) { hit('chick', SWUNG, 0.22, -0.3); if (b % 2) hit('snare', 0, 0.16, 0.1); }
+      if (b === 3 && rng() < 0.3) hit('snare', SWUNG, 0.18, -0.15);
+      if (b === 1 && rng() < 0.12) hit('snare', SWUNG, 0.14, -0.15);
+    },
+  },
+
+  // In four: the bass walks up the chord and back down, the ride digs in
+  walk: {
+    eighth: SWUNG, touch: 0.95,
+    comp: () => [[0, 0.55], [1 + SWUNG, 0.5]],
+    bass: (bar, called) => (called ? [[0, 'root'], [1, 'low5'], [2, 'root'], [3, 'low5']]
+      : bar % 2 ? [[0, 'octave'], [1, 'seventh'], [2, 'fifth'], [3, 'third']]
+        : [[0, 'root'], [1, 'third'], [2, 'fifth'], [3, 'seventh']]),
+    drums(n, hit, { pocket, rng }) {
+      const b = n % 4;
+      hit('ride', 0, b % 2 ? 0.58 : 0.46, 0.25);
+      if (b % 2) { hit('ride', SWUNG, 0.36, 0.25); hit('chick', 0, 0.55, 0.3); }
+      hit('kick', 0, 0.2);
+      if (b === 0 && rng() < 0.35) hit('snare', SWUNG, 0.15, -0.15);
+      if (b === 3 && rng() < 0.4) hit('snare', SWUNG, 0.22, -0.15);
+      if (pocket) { if (b % 2) hit('rim', 0, 0.26, -0.2); else hit('ride', SWUNG, 0.2, 0.25); }
+    },
+  },
+
+  // Straight eighths on a shaker, the kick with the bass, the two-bar clave
+  // on the rim
+  bossa: {
+    eighth: 1 / 2, touch: 1,
+    comp: () => [[0, 0.62], [1.5, 0.5], [3, 0.45]],
+    bass: () => [[0, 'root'], [1.5, 'root'], [2, 'root'], [3.5, 'root']],
+    drums(n, hit, { pocket }) {
+      const b = n % 4;
+      hit('shaker', 0, b % 2 ? 0.42 : 0.3, 0.3);
+      hit('shaker', 1 / 2, 0.2, 0.3);
+      if (b % 2 === 0) hit('kick', 0, 0.5); else hit('kick', 1 / 2, 0.34);
+      for (const c of [0, 1.5, 3, 5, 6.5]) if (Math.floor(c) === n % 8) hit('rim', c % 1, 0.42, -0.25);
+      if (pocket && b === 3) hit('rideBell', 0, 0.2, 0.3);
+    },
+  },
+
+  // Everything at twice the speed of the beat: sixteenths on the shaker, the
+  // big drum answering on 2 and 4, a chattering tamborim
+  samba: {
+    eighth: 1 / 2, touch: 1, bpm: [66, 112],
+    comp: bar => (bar % 2 ? [[0.5, 0.55], [1.5, 0.5], [3, 0.5]] : [[0, 0.62], [1.5, 0.5], [2.5, 0.55]]),
+    bass: () => [[0, 'root'], [0.75, 'root'], [2, 'low5'], [2.75, 'low5']],
+    drums(n, hit, { pocket }) {
+      const b = n % 4;
+      [0.34, 0.15, 0.2, 0.3].forEach((v, k) => hit('shaker', k / 4, v, 0.3));
+      if (b % 2) hit('surdo', 0, 0.44); else { hit('kick', 0, 0.36); hit('surdo', 3 / 4, 0.2); }
+      const TAMBORIM = 'x.x.xx.x.x.xx.x.';
+      for (let k = 0; k < 4; k++) if (TAMBORIM[b * 4 + k] === 'x') hit('tamborim', k / 4, k ? 0.17 : 0.24, -0.35);
+      if (pocket) { hit('chick', 1 / 2, 0.3, 0.15); if (b === 0) hit('rideBell', 0, 0.2, 0.3); }
+    },
+  },
+
+  // A dusty, lazy beat. Above 104 the backbeat goes to half time, or it
+  // stops being lazy
+  lofi: {
+    eighth: LAZY, touch: 0.8,
+    comp: () => [[0, 0.6], [2 + LAZY, 0.5]],
+    bass: () => [[0, 'root'], [2 + LAZY, 'root']],
+    drums(n, hit, { pocket, bpm }) {
+      const b = n % 4;
+      hit('crackle', 0, 0.07);
+      hit('hat', 0, b % 2 ? 0.2 : 0.26, 0.2);
+      hit('hat', LAZY, 0.13, 0.2);
+      if (b === 0) hit('kick', 0, 0.7);
+      if (b === 2) hit('kick', LAZY, 0.5);
+      if (bpm > 104 ? b === 2 : b % 2) hit('dust', 0.03, 0.4); // a hair late
+      if (pocket) { if (b === 1) hit('kick', LAZY, 0.36); if (b === 3) hit('hat', 0.8, 0.12, 0.2); }
+    },
+  },
+};
+export const grooveOf = effect => GROOVES[effect] || GROOVES.swing;
+
+// A step of the bass line, in semitones above the chord's root
+export function stepOf(name, [t3, t5, t7]) {
+  return { root: 0, third: t3, fifth: t5, seventh: t7, octave: 12, low5: t5 - 12 }[name];
+}

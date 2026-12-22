@@ -8,6 +8,9 @@ const GOLD = new THREE.Color(0xffd27a), RED = new THREE.Color(0xff3b5c), CYAN = 
 export const GEM_LOOK = {
   double: { name: '2× TIME', color: 0xff8a3c, css: '#ffb27a' },
   bossa: { name: 'BOSSA', color: 0x3dff9a, css: '#8dffc2' },
+  walk: { name: 'WALKING', color: 0xffc85a, css: '#ffdf9a' },
+  samba: { name: 'SAMBA', color: 0xff5fb8, css: '#ffa3d6' },
+  lofi: { name: 'LO-FI', color: 0x7c9cff, css: '#b6c6ff' },
   rootless: { name: 'ROOTLESS', color: 0xa988ff, css: '#cdb8ff' },
   guide: { name: '3rd + 7th', color: 0x49c8ff, css: '#a5e4ff' },
 };
@@ -24,10 +27,14 @@ export class Arcade {
     this.meter = 0;
     this.live = new Map(); // item → its mesh
     this.pools = { spark: [], clam: [], beam: [], gem: [] };
-    this.palm = this.rush = 0; // eased: bossa, double time
+    this.mood = { bossa: 0, walk: 0, samba: 0, lofi: 0 }; // eased: the style's scenery
+    this.rush = 0; // eased: double time
     this.halo = this.haloTexture();
     this.buildOrbiter();
     this.buildPalms();
+    this.buildLamps();
+    this.buildNeon();
+    this.buildWeather();
     this.buildCorona();
     this.buildStreaks();
   }
@@ -155,6 +162,52 @@ export class Arcade {
     }
   }
 
+  // Walking: the posts are street lamps, lit left, right, left, right
+  buildLamps() {
+    const cone = new THREE.ConeGeometry(1.9, 1, 20, 1, true);
+    cone.translate(0, -0.5, 0); // hangs from its tip
+    this.lampMats = [glow(0xffc870, 0), glow(0xffc870, 0)];
+    const shade = new THREE.ConeGeometry(0.75, 0.5, 12), shadeMat = new THREE.MeshBasicMaterial({ color: 0xffe2a8 });
+    for (const p of this.world.pillars) {
+      const g = new THREE.Group(), light = new THREE.Mesh(cone, this.lampMats[p.userData.side > 0 ? 1 : 0]);
+      g.add(light, new THREE.Mesh(shade, shadeMat));
+      g.visible = false;
+      p.add(g);
+      Object.assign(p.userData, { lamp: g, light });
+    }
+  }
+
+  // Lo-fi: neon rings on the posts, in the rain
+  buildNeon() {
+    const ring = new THREE.TorusGeometry(0.85, 0.12, 8, 32);
+    this.neonMats = [glow(0xff5fae, 0), glow(0x62d6ff, 0)];
+    for (const [i, p] of this.world.pillars.entries()) {
+      const m = new THREE.Mesh(ring, this.neonMats[(i >> 1) % 2]);
+      m.visible = false;
+      p.add(m);
+      p.userData.neon = m;
+    }
+  }
+
+  // Rain (lo-fi) and confetti (samba). They hang in the world, so you ride
+  // through them; confetti stays off the road, where the lanes are read
+  buildWeather() {
+    const make = (n, geo, mat) => {
+      const m = new THREE.InstancedMesh(geo, mat, Math.max(1, n));
+      m.frustumCulled = false;
+      m.visible = false;
+      this.scene.add(m);
+      return m;
+    };
+    const n = calm ? 0 : 150, R = Math.random;
+    this.rain = make(n, new THREE.BoxGeometry(0.045, 1.6, 0.045), glow(0x9fbcff, 0));
+    this.drops = Array.from({ length: n }, () => ({ x: (R() - 0.5) * 60, y: R() * 24, z: R() * 80, v: 22 + R() * 10 }));
+    this.confetti = make(n, new THREE.PlaneGeometry(0.34, 0.2), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true }));
+    this.bits = Array.from({ length: n }, () => ({ side: R() < 0.5 ? -1 : 1, x: 0.8 + R() * 16, y: R() * 14, z: R() * 80, v: 1.6 + R() * 1.8, spin: 2 + R() * 5 }));
+    const colours = [0xff5fb8, 0xffd23c, 0x3dff9a, 0x49c8ff, 0xff8a3c].map(c => new THREE.Color(c));
+    for (let i = 0; i < n; i++) this.confetti.setColorAt(i, colours[i % colours.length]);
+  }
+
   // Rays behind the sun: how charged it is, and the pocket
   buildCorona() {
     this.coronaMat = new THREE.ShaderMaterial({
@@ -232,7 +285,7 @@ export class Arcade {
     this.corona.position.z -= 1;
 
     this.updateItems(dt, beat, extras ? extras.active : null);
-    this.updateEffect(dt, effect);
+    this.updateEffect(dt, beat, effect);
     this.updateStreaks(dt);
   }
 
@@ -295,7 +348,7 @@ export class Arcade {
     }
   }
 
-  updateEffect(dt, effect) {
+  updateEffect(dt, beat, effect) {
     const w = this.world, look = GEM_LOOK[effect];
     this.orbiter.visible = !!look;
     if (look) {
@@ -305,17 +358,58 @@ export class Arcade {
       this.orbiter.position.set(w.bikeX + Math.cos(a) * 1.7, w.bike.position.y + 0.5 + Math.sin(a * 0.5) * 0.25, w.bike.position.z + Math.sin(a) * 1.3);
       this.orbiter.rotation.y = this.time * 4;
     }
-    this.palm = this.ease(this.palm, effect === 'bossa' ? 1 : 0, dt, 2.5);
+    const mood = this.mood;
+    for (const k in mood) mood[k] = this.ease(mood[k], effect === k ? 1 : 0, dt, 2.5);
     this.rush = this.ease(this.rush, effect === 'double' ? 1 : 0, dt, 4);
+    const step = Math.floor(beat) % 2;
+    this.lampMats.forEach((m, i) => { m.opacity = mood.walk * (i === step ? 0.12 + 0.26 * w.pulse : 0.05); });
+    this.neonMats.forEach((m, i) => { m.opacity = mood.lofi * (0.8 + 0.2 * Math.sin(this.time * 0.9 + i * 2)); });
     for (const p of w.pillars) {
-      const f = p.userData.fronds;
-      f.visible = this.palm > 0.02;
-      if (!f.visible) continue;
-      f.position.y = p.userData.cap.position.y;
-      f.scale.setScalar(this.palm * (1 + w.pulse * 0.06));
-      f.rotation.z = Math.sin(this.time * 1.3 + p.position.z) * 0.06; // a breeze
+      const { fronds, lamp, light, neon, cap } = p.userData, top = cap.position.y;
+      fronds.visible = mood.bossa > 0.02;
+      lamp.visible = mood.walk > 0.02;
+      neon.visible = mood.lofi > 0.02;
+      if (fronds.visible) {
+        fronds.position.y = top;
+        fronds.scale.setScalar(mood.bossa * (1 + w.pulse * 0.06));
+        fronds.rotation.z = Math.sin(this.time * 1.3 + p.position.z) * 0.06; // a breeze
+      }
+      if (lamp.visible) {
+        lamp.position.y = top;
+        lamp.scale.set(mood.walk, 1, mood.walk);
+        light.scale.y = top;
+      }
+      if (neon.visible) neon.position.y = top + 0.75;
     }
     this.frondMat.color.setHex(0x37e08a).multiplyScalar(0.55 + w.pulse * 0.35);
+    this.updateWeather(dt);
+  }
+
+  updateWeather(dt) {
+    const { samba, lofi } = this.mood, w = this.world, z0 = w.bike.position.z, m = this.mat4 || (this.mat4 = new THREE.Matrix4());
+    const near = s => z0 + 8 - 80 + (((s.z - z0) % 80) + 80) % 80; // fixed in the world, wrapped around you
+    this.rain.visible = lofi > 0.02 && this.drops.length > 0;
+    if (this.rain.visible) {
+      this.rain.material.opacity = lofi * 0.6;
+      this.drops.forEach((s, i) => {
+        s.y = s.y < 0 ? 24 : s.y - s.v * dt;
+        this.rain.setMatrixAt(i, m.makeTranslation(s.x, s.y, near(s)));
+      });
+      this.rain.instanceMatrix.needsUpdate = true;
+    }
+    this.confetti.visible = samba > 0.02 && this.bits.length > 0;
+    if (this.confetti.visible) {
+      const e = this.euler || (this.euler = new THREE.Euler());
+      this.confetti.material.opacity = samba;
+      this.bits.forEach((s, i) => {
+        s.y = s.y < 0 ? 14 : s.y - s.v * dt;
+        const a = this.time * s.spin + i;
+        m.makeRotationFromEuler(e.set(a, a * 0.7, i));
+        m.setPosition(s.side * (w.roadHalf + s.x) + Math.sin(a * 0.5) * 0.4, s.y, near(s));
+        this.confetti.setMatrixAt(i, m);
+      });
+      this.confetti.instanceMatrix.needsUpdate = true;
+    }
   }
 
   updateStreaks(dt) {

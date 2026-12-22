@@ -14,7 +14,10 @@
 // charge the sun; when it's full you're in the pocket: 16 beats of double
 // points. A gem is a dare: take it and the band changes for a progression or
 // two (EFFECTS in song.js), then goes back by itself; leave it and nothing
-// happens. Now and then there are two, to choose from. Logic only: no DOM, no audio, no Three.js.
+// happens. Now and then there are two, to choose from. Styles (bossa, walking,
+// samba, lo-fi) take turns as one kind, so they don't crowd out the dares. Logic only: no DOM, no audio, no Three.js.
+
+import { STYLES } from './song.js';
 
 export const POCKET_BEATS = 16;
 const GEM_REST = 40; // beats between gems, so the band gets to be itself
@@ -23,7 +26,7 @@ const HOP = 0.2;     // and for a hop
 // The level (0-based) each one can first turn up at
 const FROM = { sparks: 1, gem: 2, beam: 3, clam: 8, mix: 14 };
 const KINDS = ['sparks', 'beam', 'gem', 'mix'];
-export const GEMS = { bossa: 2, double: 4, rootless: 7, guide: 11 };
+export const GEMS = { bossa: 2, double: 4, walk: 5, rootless: 7, lofi: 9, guide: 11, samba: 13 };
 
 export class Extras {
   // seen: how often the player has met each kind (kept between rides); a new
@@ -37,6 +40,7 @@ export class Extras {
     this.pocketFrom = -Infinity;
     this.beat = 0;
     this.armed = null;      // a gem taken, its phrase still to come
+    this.lastStyle = null;
     this.gemRest = 0;       // no gems before this beat
     this.hopBeat = -Infinity;
     this.stats = { sparks: 0, riffs: 0, hops: 0, gems: 0, pockets: 0, points: 0 };
@@ -113,12 +117,17 @@ export class Extras {
   gemsFor(level) {
     if (this.armed || this.song.effect || this.beat < this.gemRest) return [];
     const can = Object.keys(GEMS).filter(k => level >= GEMS[k] && !(k === 'rootless' && this.song.rootless)
-      && !(k === 'double' && !this.song.canDouble()));
+      && !(k === 'double' && !this.song.canDouble()) && !(STYLES.includes(k) && !this.song.suits(k)));
     // A new one goes first, and alone
     const fresh = can.find(k => !this.seen[`gem:${k}`]);
     if (fresh) return [fresh];
     for (let i = can.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [can[i], can[j]] = [can[j], can[i]]; }
-    return can;
+    const dares = can.filter(k => !STYLES.includes(k));
+    const styles = can.filter(k => STYLES.includes(k) && k !== this.lastStyle);
+    // A style or a dare first, evenly; beside it, if there's room, either
+    const [a, b] = this.rng() < 0.5 ? [styles, dares] : [dares, styles];
+    if (!a.length || !b.length) return a.concat(b);
+    return this.rng() < 0.5 ? [a[0], b[0]] : [a[0], a[1] || b[0]];
   }
 
   // One gem beside your lane, or one on each side: steer into it to take it.
@@ -139,6 +148,7 @@ export class Extras {
     for (const other of this.active.items) if (other !== it && other.type === 'gem') other.state = 'gone';
     this.stats.gems++;
     this.armed = it.gem;
+    if (STYLES.includes(it.gem)) this.lastStyle = it.gem;
     this.gemRest = this.beat + GEM_REST;
     [0, 1, 2].forEach(k => this.conductor.chime(this.chime(this.active.gate, k), this.beat + k / 6));
     this.onEvent('gem', { item: it, gem: it.gem });

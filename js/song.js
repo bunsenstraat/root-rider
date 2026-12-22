@@ -12,6 +12,7 @@
 // Each key starts with a free "home" chord: the tonic, with the bass on it
 // whatever lane you're in, so you know where I is before the band moves.
 
+import { grooveOf, stepOf } from './grooves.js';
 import { PROGRESSIONS, MINOR_PROGS, planPositions, pc, chordSymbol, romanFor, secondaryOf, keyName, colourChord, laneName, laneRoot, laneChordName, COLOUR_QUALITY, CHORD_TONES } from './theory.js';
 import { STAGES } from './stages.js';
 
@@ -20,15 +21,17 @@ import { STAGES } from './stages.js';
 // What a gem does to the band, for a couple of progressions (extras.js):
 //   double    twice the tempo (once: it's a dash), called at least two beats
 //             early because those beats are short
-//   bossa     straight eighths, a bossa bass line; same tempo
+//   bossa, walk, samba, lofi   another groove (grooves.js), same tempo
 //   rootless  the piano leaves out the root
 //   guide     only the guide tones: the 3rd and the 7th (or 6th, or the 4th
 //             of a sus chord)
 // `mult`: what a root is worth meanwhile. HOME chords stay whole.
 export const EFFECTS = {
   double: { phrases: 1, mult: 2 }, bossa: { phrases: 2, mult: 1 },
+  walk: { phrases: 2, mult: 1 }, samba: { phrases: 2, mult: 1 }, lofi: { phrases: 2, mult: 1 },
   rootless: { phrases: 2, mult: 1.5 }, guide: { phrases: 2, mult: 2 },
 };
+export const STYLES = ['bossa', 'walk', 'samba', 'lofi'];
 export const MAX_DOUBLE_BPM = 208;
 
 const SNAP_FIELDS = ['stageGates', 'stagePhrases', 'key', 'phrasesInKey', 'nextGate', 'prevVoicing', 'lastProg',
@@ -110,6 +113,12 @@ export class Song {
   // Pick up a gem: from the next phrase that's generated (rewind first)
   grant(kind) { this.effect = { kind, left: EFFECTS[kind].phrases }; }
   canDouble() { return this.stages[this.stageIdx].bpm * 2 <= MAX_DOUBLE_BPM; }
+
+  // Does a style feel good at this level's tempo?
+  suits(style) {
+    const [lo, hi] = grooveOf(style).bpm || [0, Infinity], { bpm } = this.stages[this.stageIdx];
+    return bpm >= lo && bpm <= hi;
+  }
 
   // The phrase the band is playing at a beat (its groove, its effect)
   phraseAt(beat) {
@@ -242,7 +251,8 @@ export class Song {
     // you haven't heard yet can't be predicted, so it always gets at least
     // two beats; after that, knowing the progression is the point.
     // An anticipation is an eighth early: swung a third of a beat, straight a half
-    const lead = effect === 'double' ? Math.max(st.lead, 2) : effect === 'bossa' && st.lead < 1 ? 0.5 : st.lead;
+    const { eighth } = grooveOf(effect);
+    const lead = effect === 'double' ? Math.max(st.lead, 2) : STYLES.includes(effect) && st.lead < 1 ? 1 - eighth : st.lead;
     const leads = chords.map((c, i) => {
       if (c.free) return 0;
       const first = i === 0 || chords[i - 1].free;
@@ -346,37 +356,39 @@ export class Song {
     gate.nextBeat = next.beat;
     const { call, beat } = gate;
 
-    // Comping, in swing time: the call (on a beat, or pushed a swung eighth
-    // early), then each bar's downbeat and its swung "and of 2" — the
-    // Charleston rhythm. In bossa the eighths are straight, and 4 gets a hit.
-    const bossa = gate.phrase.effect === 'bossa';
-    const eighth = bossa ? 1 / 2 : 2 / 3;
+    // Comping: the call (on a beat, or pushed an eighth early), then the
+    // groove's own hits — in swing each bar's downbeat and its "and of 2",
+    // the Charleston rhythm
+    const groove = grooveOf(gate.phrase.effect);
     const hits = [{ b: call, vel: 0.95 }];
     for (let bar = Math.floor(call / 4) * 4; bar < end; bar += 4) {
-      if (bar > call + 0.99) hits.push({ b: bar, vel: 0.62 });
-      const off = bar + 1 + eighth;
-      if (off > call + 0.99) hits.push({ b: off, vel: 0.5 });
-      if (bossa && bar + 3 > call + 0.99) hits.push({ b: bar + 3, vel: 0.45 });
+      for (const [at, vel] of groove.comp(bar / 4)) if (bar + at > call + 0.99) hits.push({ b: bar + at, vel });
     }
     // Leave a beat clear before the next chord is called: the "and of 2" and
     // a new chord right on 3 sound like two chords fired at once
     const ok = hits.filter(h => h.b === call || h.b < end - 0.99).sort((a, b) => a.b - b.b);
     ok.forEach((h, i) => {
       const nb = i + 1 < ok.length ? ok[i + 1].b : end;
-      this.comp.push({ beat: h.b, dur: Math.max(0.3, nb - h.b - 0.05), notes: gate.notes, vel: h.vel, bassed: !gate.rootless && !gate.guide });
+      this.comp.push({ beat: h.b, dur: Math.max(0.3, nb - h.b - 0.05), notes: gate.notes, vel: h.vel * groove.touch, bassed: !gate.rootless && !gate.guide });
     });
 
-    // Bass (you): half notes on 1 and 3 of every bar, never silent, from
-    // this gate to the next. Once the piano has called the next chord the
-    // bass is still yours — hold the old root like a real bassist and move
-    // on the downbeat, or move early if you've heard it. `gate` on each
-    // event is the chord sounding at that moment.
-    // Bossa: 1, the "and of 2", 3, the "and of 4".
-    const line = [];
-    for (let b = beat; b < next.beat - 0.01; b += 2) line.push(...(bossa ? [b, b + 1.5] : [b]));
-    line.forEach((b, i) => {
-      const sounding = b >= next.call - 1e-9 ? next : gate;
-      this.bass.push({ beat: b, dur: Math.min(2, (line[i + 1] ?? next.beat) - b) - 0.05, gate: sounding, owner: gate, first: b === beat });
+    // Bass (you): the groove's line — in swing half notes on 1 and 3 — never
+    // silent, from this gate to the next. Once the piano has called the next
+    // chord the bass is still yours — hold the old chord like a real bassist
+    // and move on the downbeat, or move early if you've heard it. `gate` on
+    // each event is the chord sounding at that moment; `iv` how far above
+    // the root the line goes, if you're on it.
+    const line = [], tones = CHORD_TONES[gate.quality];
+    for (let bar = beat; bar < next.beat - 0.01; bar += 4) {
+      const n = (bar - beat) / 4;
+      const now = groove.bass(n, false), then = groove.bass(n, true);
+      now.forEach(([at], i) => {
+        const b = bar + at, called = b >= next.call - 1e-9;
+        if (b < next.beat - 0.01) line.push({ b, called, iv: stepOf((called ? then : now)[i][1], tones) });
+      });
+    }
+    line.forEach(({ b, called, iv }, i) => {
+      this.bass.push({ beat: b, dur: Math.min(2.6, (line[i + 1] ? line[i + 1].b : next.beat) - b) - 0.05, gate: called ? next : gate, owner: gate, first: b === beat, iv });
     });
   }
 }

@@ -445,7 +445,7 @@ test('saved levels land in the same place on the slower ladder', () => {
 });
 
 // Ride a song in simulated time with the real game and bonuses
-async function arcadeRide(level, seed, beats, { steer = true, seen = { sparks: 9, beam: 9, 'gem:bossa': 9, 'gem:double': 9, 'gem:rootless': 9, 'gem:guide': 9 }, bot = 'perfect', watch = () => {} } = {}) {
+async function arcadeRide(level, seed, beats, { steer = true, seen = { sparks: 9, beam: 9, 'gem:bossa': 9, 'gem:walk': 9, 'gem:samba': 9, 'gem:lofi': 9, 'gem:double': 9, 'gem:rootless': 9, 'gem:guide': 9 }, bot = 'perfect', watch = () => {} } = {}) {
   const { Game } = await import('../js/game.js');
   const { Extras } = await import('../js/extras.js');
   const song = new Song({ startStage: level, rng: seeded(seed) });
@@ -531,7 +531,7 @@ test('a new kind of bonus is introduced where there is time to take it in', asyn
 });
 
 test('gems: the band changes for a progression or two, then goes back by itself', async () => {
-  const { EFFECTS } = await import('../js/song.js');
+  const { EFFECTS, STYLES } = await import('../js/song.js');
   for (const kind of Object.keys(EFFECTS)) for (const level of [8, 24, 38, 150]) {
     const s = new Song({ startStage: level, rng: seeded(level + 3) }), st = LEVELS[level];
     s.ensure(60);
@@ -554,10 +554,14 @@ test('gems: the band changes for a progression or two, then goes back by itself'
       if (kind === 'guide') { const [t3, , t7] = CHORD_TONES[g.quality]; assert.deepEqual([...heard].sort((a, b) => a - b), [t3, t7].sort((a, b) => a - b)); }
       if (kind === 'double') assert.ok(g.beat - g.call >= 2);
       const bass = s.bass.filter(b => b.owner === g);
-      if (kind === 'bossa') {
-        assert.ok(bass.some(b => (b.beat - g.beat) % 4 === 1.5), 'the bossa bass');
+      assert.ok(bass[0].first && bass[0].iv === 0 && bass[0].beat === g.beat, 'every chord starts on its root');
+      const tones = [0, ...CHORD_TONES[g.quality]];
+      for (const b of bass) assert.ok(tones.includes(pc(b.iv)), 'only notes of the chord');
+      if (kind === 'walk') assert.ok(bass.every((b, i) => b.beat === g.beat + i) && new Set(bass.map(b => b.iv)).size > 1, 'in four');
+      if (kind === 'bossa') assert.ok(bass.some(b => (b.beat - g.beat) % 4 === 1.5), 'the bossa bass');
+      if (kind === 'bossa' || kind === 'samba') {
         for (const c of s.comp.filter(c => c.beat >= g.call && c.beat < g.end)) assert.equal(c.beat % 0.5, 0, 'straight eighths');
-      } else assert.ok(bass.every(b => b.beat % 2 === 0));
+      } else if (!STYLES.includes(kind)) assert.ok(bass.every(b => b.beat % 2 === 0 && b.iv === 0));
     }
     for (let i = 1; i < s.comp.length; i++) assert.ok(s.comp[i].beat - s.comp[i - 1].beat > 0.98, `${kind}, level ${level + 1}: piano hits too close`);
     for (let i = 1; i < s.gates.length; i++) assert.ok(s.gates[i].beat > s.gates[i - 1].beat);
@@ -582,7 +586,7 @@ test('gems are a choice, one at a time, and a level change in between does no ha
     assert.ok(lazy.starts.some(a => a.kind === 'gem'));
     assert.ok(lazy.song.phrases.every(p => !p.effect));
   }
-  assert.deepEqual([...offered].sort(), ['bossa', 'double', 'guide', 'rootless']);
+  assert.deepEqual([...offered].sort(), ['bossa', 'double', 'guide', 'lofi', 'rootless', 'samba', 'walk']);
   assert.ok(pairs > 0, 'sometimes two to choose from');
   const s = new Song({ startStage: 24, rng: seeded(2) });
   s.ensure(60); s.rewind(20, s.comp.findIndex(c => c.beat >= 18), s.bass.findIndex(b => b.beat >= 18)); s.grant('bossa'); s.ensure(60);
@@ -617,4 +621,38 @@ test('the pianist\'s touch: soft is rounder as well as quieter, the top voice si
     assert.ok(n.every(x => x.velocity > 55 && x.velocity < 100), 'never a bang');
   }
   assert.notDeepEqual(playChord(chord, loud, { rng }), playChord(chord, loud, { rng }), 'no two alike');
+});
+
+test('grooves: every drum hit exists and stays in its beat, and the piano keeps a beat between hits', async () => {
+  const { GROOVES } = await import('../js/grooves.js');
+  const { readFileSync } = await import('node:fs');
+  const kit = readFileSync(new URL('../js/audio.js', import.meta.url), 'utf8');
+  for (const [name, g] of Object.entries(GROOVES)) {
+    for (const pocket of [false, true]) for (const bpm of [60, 140]) for (let n = 4; n < 20; n++) {
+      let hits = 0;
+      g.drums(n, (drum, at, level) => {
+        hits++;
+        assert.ok(kit.includes(`      ${drum}: () =>`), `${name}: ${drum}`);
+        assert.ok(at >= 0 && at < 1 && level > 0 && level < 0.8);
+      }, { pocket, bpm, rng: () => 0 });
+      assert.ok(hits > 0);
+    }
+    const hits = [0, 1, 2, 3].flatMap(bar => g.comp(bar).map(([at]) => bar * 4 + at));
+    for (let i = 1; i < hits.length; i++) assert.ok(hits[i] - hits[i - 1] >= 1 - 1e-9, `${name}: ${hits[i]}`);
+  }
+});
+
+test('the walking bass walks only in the right lane, and never gives the next chord away', async () => {
+  const { Conductor } = await import('../js/conductor.js');
+  const s = new Song({ startStage: 24, rng: seeded(5) });
+  s.grant('walk'); s.ensure(80);
+  const c = new Conductor(s, { getDegree: () => 0 });
+  const evs = s.bass.filter(b => b.owner.phrase.effect === 'walk' && !b.gate.free && !b.owner.free);
+  assert.ok(evs.length > 8);
+  for (const ev of evs) {
+    const right = c.bassNote(ev, ev.owner.lane), wrong = ev.owner.lanes.find(l => l % 12 !== ev.owner.lane % 12);
+    assert.equal(pc(c.bassNote(ev, wrong)), pc(ev.gate.key + wrong), 'elsewhere: the root of that lane');
+    assert.ok([0, ...CHORD_TONES[ev.owner.quality]].includes(pc(right - ev.gate.key - ev.owner.deg)));
+    assert.ok(right >= 28 && right <= 60, 'in range of the bass');
+  }
 });

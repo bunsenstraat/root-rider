@@ -60,8 +60,9 @@ switch back (`js/extras.js`, looks in `js/arcade.js`):
 - **Beams** on beats 2 and 4: hop them in time and you hit the snare.
 - **Gems** are a dare: steer into one and the band changes from the next
   progression, then goes back by itself. *Double time*: one progression at
-  twice the tempo (×2). *Bossa*: straight eighths, clave and a bossa bass
-  line at the same tempo, for two. *Rootless* (×1.5) and *guide tones only*,
+  twice the tempo (×2). A style, at the same tempo, for two: *bossa*,
+  *walking* (in four; your bass walks the chord while you're in its lane,
+  in any other lane you hear that lane's root), *samba* or *lo-fi*. *Rootless* (×1.5) and *guide tones only*,
   just the 3rd and 7th (×2), for two. Sometimes there are two to choose
   from. The coach ignores the hard ones.
 - **In the pocket:** roots and bonuses charge the sun; when it's full, four
@@ -201,6 +202,7 @@ npm test
 - `js/song.js` — the chart, generated a few phrases ahead, all in beats with a
   tempo map. Each chord has a *call* (piano first plays it), a *gate*
   (downbeat where the bass must be on the root) and an *end*.
+- `js/grooves.js` — each style's drums, bass line and piano rhythm.
 - `js/conductor.js` — lookahead scheduler on the audio clock: everything,
   the bass included, is scheduled 150 ms ahead, so a busy phone can't make
   the bass drag. Steering after a bass note was scheduled re-aims it on the
