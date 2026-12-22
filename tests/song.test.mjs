@@ -445,7 +445,7 @@ test('saved levels land in the same place on the slower ladder', () => {
 });
 
 // Ride a song in simulated time with the real game and bonuses
-async function arcadeRide(level, seed, beats, { steer = true, seen = { sparks: 9, beam: 9, 'gem:bossa': 9, 'gem:walk': 9, 'gem:samba': 9, 'gem:lofi': 9, 'gem:double': 9, 'gem:rootless': 9, 'gem:guide': 9 }, bot = 'perfect', watch = () => {} } = {}) {
+async function arcadeRide(level, seed, beats, { steer = true, seen = { sparks: 9, beam: 9, 'gem:bossa': 9, 'gem:walk': 9, 'gem:parade': 9, 'gem:samba': 9, 'gem:lofi': 9, 'gem:double': 9, 'gem:rootless': 9, 'gem:guide': 9 }, bot = 'perfect', watch = () => {} } = {}) {
   const { Game } = await import('../js/game.js');
   const { Extras } = await import('../js/extras.js');
   const song = new Song({ startStage: level, rng: seeded(seed) });
@@ -559,6 +559,7 @@ test('gems: the band changes for a progression or two, then goes back by itself'
       for (const b of bass) assert.ok(tones.includes(pc(b.iv)), 'only notes of the chord');
       if (kind === 'walk') assert.ok(bass.every((b, i) => b.beat === g.beat + i) && new Set(bass.map(b => b.iv)).size > 1, 'in four');
       if (kind === 'bossa') assert.ok(bass.some(b => (b.beat - g.beat) % 4 === 1.5), 'the bossa bass');
+      if (kind === 'parade') assert.ok(bass.some(b => Math.abs((b.beat - g.beat) % 4 - 1.6) < 1e-9) && bass.some(b => (b.beat - g.beat) % 4 === 3), 'the tresillo');
       if (kind === 'bossa' || kind === 'samba') {
         for (const c of s.comp.filter(c => c.beat >= g.call && c.beat < g.end)) assert.equal(c.beat % 0.5, 0, 'straight eighths');
       } else if (!STYLES.includes(kind)) assert.ok(bass.every(b => b.walkOnly || (b.beat % 2 === 0 && b.iv === 0)));
@@ -586,7 +587,9 @@ test('gems are a choice, one at a time, and a level change in between does no ha
     assert.ok(lazy.starts.some(a => a.kind === 'gem'));
     assert.ok(lazy.song.phrases.every(p => !p.effect));
   }
-  assert.deepEqual([...offered].sort(), ['bossa', 'double', 'guide', 'lofi', 'rootless', 'samba', 'walk']);
+  // A few more rides, so it doesn't hang on the luck of the draw
+  for (const seed of [11, 12, 13, 14]) for (const a of (await arcadeRide(24, seed, 900)).starts) for (const it of a.items) if (it.gem) offered.add(it.gem);
+  assert.deepEqual([...offered].sort(), ['bossa', 'double', 'guide', 'lofi', 'parade', 'rootless', 'samba', 'walk']);
   assert.ok(pairs > 0, 'sometimes two to choose from');
   const s = new Song({ startStage: 24, rng: seeded(2) });
   s.ensure(60); s.rewind(20, s.comp.findIndex(c => c.beat >= 18), s.bass.findIndex(b => b.beat >= 18)); s.grant('bossa'); s.ensure(60);

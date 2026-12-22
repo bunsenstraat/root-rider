@@ -9,6 +9,7 @@ export const GEM_LOOK = {
   double: { name: '2× TIME', color: 0xff8a3c, css: '#ffb27a' },
   bossa: { name: 'BOSSA', color: 0x3dff9a, css: '#8dffc2' },
   walk: { name: 'WALKING', color: 0xffc85a, css: '#ffdf9a' },
+  parade: { name: '2nd LINE', color: 0xc05cff, css: '#e2b0ff' },
   samba: { name: 'SAMBA', color: 0xff5fb8, css: '#ffa3d6' },
   lofi: { name: 'LO-FI', color: 0x7c9cff, css: '#b6c6ff' },
   rootless: { name: 'ROOTLESS', color: 0xa988ff, css: '#cdb8ff' },
@@ -27,12 +28,13 @@ export class Arcade {
     this.energy = 0; // eased 0–1 (energy.js)
     this.live = new Map(); // item → its mesh
     this.pools = { spark: [], clam: [], beam: [], gem: [] };
-    this.mood = { bossa: 0, walk: 0, samba: 0, lofi: 0 }; // eased: the style's scenery
+    this.mood = { bossa: 0, walk: 0, parade: 0, samba: 0, lofi: 0 }; // eased: the style's scenery
     this.rush = 0; // eased: double time
     this.halo = this.haloTexture();
     this.buildOrbiter();
     this.buildPalms();
     this.buildLamps();
+    this.buildUmbrellas();
     this.buildNeon();
     this.buildWeather();
     this.buildCorona();
@@ -160,6 +162,21 @@ export class Arcade {
       f.visible = false;
       p.add(f);
       p.userData.fronds = f;
+    }
+  }
+
+  // Second line: parade umbrellas in purple, green and gold on the posts
+  buildUmbrellas() {
+    const top = new THREE.ConeGeometry(2, 0.95, 12, 1, true).toNonIndexed(), n = top.attributes.position.count, col = new Float32Array(n * 3);
+    const colours = [0x9a3dff, 0xffc83d, 0x25c46a].map(c => new THREE.Color(c));
+    for (let i = 0; i < n; i++) colours[Math.floor(i * 12 / n) % 3].toArray(col, i * 3); // panel by panel
+    top.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    this.umbrellaMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    for (const p of this.world.pillars) {
+      const u = new THREE.Mesh(top, this.umbrellaMat);
+      u.visible = false;
+      p.add(u);
+      p.userData.umbrella = u;
     }
   }
 
@@ -399,10 +416,11 @@ export class Arcade {
     this.lampMats.forEach((m, i) => { m.opacity = mood.walk * (i === step ? 0.12 + 0.26 * w.pulse : 0.05); });
     this.neonMats.forEach((m, i) => { m.opacity = mood.lofi * (0.8 + 0.2 * Math.sin(this.time * 0.9 + i * 2)); });
     for (const p of w.pillars) {
-      const { fronds, lamp, light, neon, cap } = p.userData, top = cap.position.y;
+      const { fronds, lamp, light, neon, umbrella, cap } = p.userData, top = cap.position.y;
       fronds.visible = mood.bossa > 0.02;
       lamp.visible = mood.walk > 0.02;
       neon.visible = mood.lofi > 0.02;
+      umbrella.visible = mood.parade > 0.02;
       if (fronds.visible) {
         fronds.position.y = top;
         fronds.scale.setScalar(mood.bossa * (1 + w.pulse * 0.06));
@@ -413,9 +431,15 @@ export class Arcade {
         lamp.scale.set(mood.walk, 1, mood.walk);
         light.scale.y = top;
       }
+      if (umbrella.visible) { // up and down with the beat, left and right in turn
+        umbrella.position.y = top + 0.45 + (calm ? 0 : 0.5 * w.pulse);
+        umbrella.scale.setScalar(mood.parade);
+        umbrella.rotation.set(0, calm ? 0 : this.time * 1.6, calm ? 0 : 0.2 * Math.sin(beat * Math.PI / 2) * p.userData.side);
+      }
       if (neon.visible) neon.position.y = top + 0.75;
     }
     this.frondMat.color.setHex(0x37e08a).multiplyScalar(0.55 + w.pulse * 0.35);
+    this.umbrellaMat.color.setScalar(0.6 + w.pulse * 0.4);
     this.updateWeather(dt);
   }
 

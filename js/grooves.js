@@ -16,7 +16,7 @@
 //           beats, level, pan)
 //   bpm     [slowest, fastest] it feels good at
 
-const SWUNG = 2 / 3, LAZY = 0.58;
+const SWUNG = 2 / 3, LAZY = 0.58, STREET = 0.6;
 
 export const GROOVES = {
   // A light two-feel: ride with the swung skip, hi-hat foot on 2 and 4, a
@@ -83,6 +83,30 @@ export const GROOVES = {
       const TAMBORIM = 'x.x.xx.x.x.xx.x.';
       for (let k = 0; k < 4; k++) if (TAMBORIM[b * 4 + k] === 'x') hit('tamborim', k / 4, k ? 0.17 : 0.24, -0.35);
       if (pocket) { hit('chick', 1 / 2, 0.3, 0.15); if (b === 0) hit('rideBell', 0, 0.2, 0.3); }
+    },
+  },
+
+  // New Orleans second line: a street parade, somewhere between straight and
+  // swung. The snare chatters with its accents on the clave (3, then 2), and
+  // the bass drum lands on the last beat of every other bar: the big four.
+  parade: {
+    eighth: STREET, touch: 1.02, ghost: 0.15, bpm: [72, 144],
+    comp: bar => (bar % 2 ? [[1, 0.55], [2, 0.55]] : [[0, 0.62], [1 + STREET, 0.52], [3, 0.55]]),
+    bass: (bar, called) => (called ? [[0, 'root'], [1 + STREET, 'root'], [3, 'low5']]
+      : [[0, 'root'], [1 + STREET, 'third'], [3, 'fifth']]),
+    drums(n, hit, { pocket, rng }) {
+      const b = n % 8, big = b === 7;
+      if (b % 4 === 0) hit('kick', 0, 0.46);
+      if (b % 4 === 1) hit('kick', STREET, 0.36);
+      if (b === 3) hit('kick', 0, 0.36);
+      if (big) { hit('surdo', 0, 0.5); hit('kick', 0, 0.5); }
+      const clave = [0, 3, 5, 6].includes(b);
+      hit('snare', 0, clave ? 0.27 : 0.11, 0.1);
+      hit('snare', STREET, b === 1 ? 0.25 : 0.09, 0.1);
+      if (b === 2 || b === 6 || rng() < 0.2) hit('snare', 0.82, 0.08, 0.1); // the drag
+      if (b % 2) hit('tambourine', 0, 0.26, -0.3);
+      hit('tambourine', STREET, 0.1, -0.3);
+      if (pocket) { hit('rideBell', b % 2 ? STREET : 0, 0.17, 0.3); if (big) hit('crash', 0, 0.12, 0.3); }
     },
   },
 

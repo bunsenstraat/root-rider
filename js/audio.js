@@ -134,6 +134,7 @@ class Audio {
       shaker: () => this.renderShaker(sr),
       surdo: () => this.renderTone(sr, 0.7, [[62, 1], [124, 0.35], [187, 0.12]], 0.6),
       tamborim: () => this.renderTone(sr, 0.1, [[640, 1], [1270, 0.7], [2210, 0.5]], 0.05),
+      tambourine: () => this.renderTambourine(sr),
       hat: () => this.renderHiss(sr, 0.06, 'highpass', 7500, 0.045),
       dust: () => this.renderHiss(sr, 0.22, 'bandpass', 1500, 0.15),
       crackle: () => this.renderCrackle(sr),
@@ -435,6 +436,21 @@ class Audio {
       g.gain.setValueAtTime(1, 0);
       g.gain.exponentialRampToValueAtTime(0.001, decay);
       n.connect(f); f.connect(g); g.connect(oac.destination);
+      n.start(0);
+    });
+  }
+
+  // Little jingles, each with its own pitch, over a tap on the skin
+  renderTambourine(sr) {
+    return this.offline(0.22, sr, oac => {
+      const n = this.noiseSource(oac, 0.2);
+      for (const [f, a, d] of [[5200, 0.8, 0.16], [7400, 1, 0.13], [9300, 0.8, 0.1], [900, 0.35, 0.03]]) {
+        const bp = oac.createBiquadFilter(), g = oac.createGain();
+        bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = f > 1000 ? 9 : 1;
+        g.gain.setValueAtTime(a, 0);
+        g.gain.exponentialRampToValueAtTime(0.001, d);
+        n.connect(bp); bp.connect(g); g.connect(oac.destination);
+      }
       n.start(0);
     });
   }

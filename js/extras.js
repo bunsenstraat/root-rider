@@ -15,7 +15,7 @@
 // 16 beats of double points. A gem is a dare: take it and the band changes for a progression or
 // two (EFFECTS in song.js), then goes back by itself; leave it and nothing
 // happens. Now and then there are two, to choose from. Styles (bossa, walking,
-// samba, lo-fi) take turns as one kind, so they don't crowd out the dares. Logic only: no DOM, no audio, no Three.js.
+// second line, samba, lo-fi) take turns as one kind, so they don't crowd out the dares. Logic only: no DOM, no audio, no Three.js.
 
 import { STYLES } from './song.js';
 
@@ -25,7 +25,7 @@ const HOP = 0.2;     // and for a hop
 // The level (0-based) each one can first turn up at
 const FROM = { sparks: 1, gem: 2, beam: 3, clam: 8, mix: 14 };
 const KINDS = ['sparks', 'beam', 'gem', 'mix'];
-export const GEMS = { bossa: 2, double: 4, walk: 5, rootless: 7, lofi: 9, guide: 11, samba: 13 };
+export const GEMS = { bossa: 2, double: 4, walk: 5, parade: 6, rootless: 7, lofi: 9, guide: 11, samba: 13 };
 
 export class Extras {
   // seen: how often the player has met each kind (kept between rides); a new

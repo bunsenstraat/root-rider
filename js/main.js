@@ -413,6 +413,7 @@ const GEM = {
   double: { chip: '⏩ Double time', dare: 'Double time: twice the tempo, double points. Dare to take it?' },
   bossa: { chip: '🌴 Bossa', dare: 'Bossa: take it and the band stops swinging!' },
   walk: { chip: '🚶 Walking', dare: 'Walking bass: find the root and your bass goes for a walk!' },
+  parade: { chip: '🎺 Second line', dare: 'Second line: New Orleans is coming down the street. Join the parade!' },
   samba: { chip: '🎉 Samba', dare: 'Samba: same tempo, twice the party!' },
   lofi: { chip: '🎧 Lo-fi', dare: 'Lo-fi: a lazy, dusty beat. Take it easy!' },
   rootless: { chip: '👻 Rootless', dare: 'Rootless: the piano drops the root. Dare to take it?' },

@@ -62,7 +62,8 @@ switch back (`js/extras.js`, looks in `js/arcade.js`):
   progression, then goes back by itself. *Double time*: one progression at
   twice the tempo (×2). A style, at the same tempo, for two: *bossa*,
   *walking* (in four; your bass walks the chord while you're in its lane,
-  in any other lane you hear that lane's root), *samba* or *lo-fi*. *Rootless* (×1.5) and *guide tones only*,
+  in any other lane you hear that lane's root), *second line*
+  (a New Orleans street parade), *samba* or *lo-fi*. *Rootless* (×1.5) and *guide tones only*,
   just the 3rd and 7th (×2), for two. Sometimes there are two to choose
   from. The coach ignores the hard ones.
 
