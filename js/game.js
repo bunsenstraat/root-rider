@@ -7,6 +7,7 @@
 // you.
 
 import { SCALE_DEGREES } from './theory.js';
+import { Energy } from './energy.js';
 
 const GRACE_SEC = 0.2;
 
@@ -42,6 +43,7 @@ export class Game {
     this.stage = song.stageIdx;
     this.stats = { hit: 0, ahead: 0, late: 0, miss: 0, byDeg: {}, confusions: {} };
     this.lastBeat = 0;
+    this.energy = new Energy(); // null in the tutorial
     this.extras = null; // the arcade bits, if they're on (extras.js)
   }
 
@@ -107,6 +109,7 @@ export class Game {
       this.setDegree(next.lane, false);
     }
 
+    if (this.energy) this.energy.update(pb);
     if (this.extras) this.extras.update(pb);
     if (this.bot) this.botSteer(pb);
 
@@ -143,6 +146,7 @@ export class Game {
       g.result = result;
       g.got = atGate;
       this.record(g, result, atGate);
+      if (this.energy) this.energy.judged(result, { weight: song.stages[g.stage].barsPerChord > 1 ? 1.5 : 1, dare: g.mult > 1 });
       if (this.extras) this.extras.onGate(g, result);
       this.judgeIdx++;
       if (g.phraseEnd) this.onEvent('phrase', { gate: g });

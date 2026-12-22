@@ -10,16 +10,15 @@
 //    its lane by following one doesn't count as being ahead
 //
 // Kinds: a trail of sparks to fly through (later with clams — wrong notes —
-// to dodge), beams to hop on the backbeat, and gems. Sparks, beams and roots
-// charge the sun; when it's full you're in the pocket: 16 beats of double
-// points. A gem is a dare: take it and the band changes for a progression or
+// to dodge), beams to hop on the backbeat, and gems. Sparks and beams add to
+// the energy (energy.js), like roots do; when it's full you're in the pocket:
+// 16 beats of double points. A gem is a dare: take it and the band changes for a progression or
 // two (EFFECTS in song.js), then goes back by itself; leave it and nothing
 // happens. Now and then there are two, to choose from. Styles (bossa, walking,
 // samba, lo-fi) take turns as one kind, so they don't crowd out the dares. Logic only: no DOM, no audio, no Three.js.
 
 import { STYLES } from './song.js';
 
-export const POCKET_BEATS = 16;
 const GEM_REST = 40; // beats between gems, so the band gets to be itself
 const GRACE = 0.14;  // seconds either side for a spark
 const HOP = 0.2;     // and for a hop
@@ -36,8 +35,7 @@ export class Extras {
     this.active = null;     // { kind, gate, items, trail, roam }
     this.since = 0;         // roots since the last bonus
     this.last = null;
-    this.meter = 0;         // 0–1: how charged the sun is
-    this.pocketFrom = -Infinity;
+    game.energy.onPocket = () => { this.stats.pockets++; this.onEvent('pocket', {}); };
     this.beat = 0;
     this.armed = null;      // a gem taken, its phrase still to come
     this.lastStyle = null;
@@ -46,7 +44,7 @@ export class Extras {
     this.stats = { sparks: 0, riffs: 0, hops: 0, gems: 0, pockets: 0, points: 0 };
   }
 
-  get pocket() { return this.beat < this.pocketFrom + POCKET_BEATS && this.beat >= this.pocketFrom; }
+  get pocket() { return this.game.energy.pocket; }
 
   // ── WHEN AND WHAT ──
   // Whole beats after a gate that are free: until just before the next call
@@ -62,9 +60,7 @@ export class Extras {
     this.active = null;
     const effect = g.phrase.effect;
     if (effect) { this.armed = null; this.gemRest = g.beat + GEM_REST; }
-    if (result === 'miss') { this.charge(-0.1); return; }
-    if (result !== 'free') this.charge(result === 'ahead' ? 0.08 : 0.05);
-    if (result === 'late' || effect === 'double') return; // you're busy enough
+    if (result === 'miss' || result === 'late' || effect === 'double') return; // you're busy enough
     // A shuffled road needs its HOME chord for reading
     if (g.free && g.labelMode === 'shuffled') return;
     const free = this.freeBeats(g).filter(b => b > this.beat + 0.45);
@@ -243,15 +239,7 @@ export class Extras {
     this.charge(charge);
   }
 
-  charge(x) {
-    if (this.pocket) return;
-    this.meter = Math.max(0, Math.min(1, this.meter + x));
-    if (this.meter < 1) return;
-    this.meter = 0;
-    this.pocketFrom = this.beat;
-    this.stats.pockets++;
-    this.onEvent('pocket', {});
-  }
+  charge(x) { this.game.energy.add(x); }
 
   // ── YOUR BASS, MEANWHILE ──
   // Chasing sparks (or a gem) isn't playing other notes: the root you hit rings on

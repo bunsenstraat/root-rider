@@ -30,7 +30,7 @@ test('comp and bass events are time-ordered and never overlap a chord change', (
   s.ensure(600);
   for (const arr of [s.comp, s.bass]) for (let i = 1; i < arr.length; i++) assert.ok(arr[i].beat >= arr[i - 1].beat);
   for (const b of s.bass) {
-    assert.equal(b.beat % 2, 0, 'bass on beats 1 and 3');
+    if (!b.walkOnly) assert.equal(b.beat % 2, 0, 'the relaxed bass on beats 1 and 3');
     assert.ok(b.beat + b.dur <= b.owner.nextBeat + 1e-9, 'bass stops by the next gate');
   }
   // Never silent: from the first gate on, a bass note on every 1 and 3
@@ -561,7 +561,7 @@ test('gems: the band changes for a progression or two, then goes back by itself'
       if (kind === 'bossa') assert.ok(bass.some(b => (b.beat - g.beat) % 4 === 1.5), 'the bossa bass');
       if (kind === 'bossa' || kind === 'samba') {
         for (const c of s.comp.filter(c => c.beat >= g.call && c.beat < g.end)) assert.equal(c.beat % 0.5, 0, 'straight eighths');
-      } else if (!STYLES.includes(kind)) assert.ok(bass.every(b => b.beat % 2 === 0 && b.iv === 0));
+      } else if (!STYLES.includes(kind)) assert.ok(bass.every(b => b.walkOnly || (b.beat % 2 === 0 && b.iv === 0)));
     }
     for (let i = 1; i < s.comp.length; i++) assert.ok(s.comp[i].beat - s.comp[i - 1].beat > 0.98, `${kind}, level ${level + 1}: piano hits too close`);
     for (let i = 1; i < s.gates.length; i++) assert.ok(s.gates[i].beat > s.gates[i - 1].beat);
@@ -680,4 +680,56 @@ test('the upright: in tune, dark, ringing, never the same twice, and every note 
   assert.notDeepEqual(renderUpright({ freq: 65, sr, dur: 0.1 }), renderUpright({ freq: 65, sr, dur: 0.1 }));
   const g = renderGhost({ sr });
   assert.ok(g.length < 0.2 * sr && g.every(Number.isFinite));
+});
+
+test('energy: three roots and the bass walks, misses calm it down, no flicker', async () => {
+  const { Energy, POCKET_BEATS } = await import('../js/energy.js');
+  const e = new Energy();
+  assert.equal(e.tier, 1);
+  for (let i = 0; i < 3; i++) e.judged('hit');
+  assert.equal(e.tier, 2);
+  e.judged('miss');
+  assert.equal(e.tier, 1, 'back to two');
+  e.judged('miss'); e.judged('miss');
+  assert.equal(e.tier, 0);
+  for (let i = 0; i < 40; i++) e.judged('hit');
+  assert.ok(e.tier === 4 && e.level === 1 && !e.pocket, 'without bonuses: full, but no pocket');
+  e.judged('miss');
+  assert.ok(e.tier >= 3, 'one slip at the top is not a disaster');
+
+  let pockets = 0;
+  const p = new Energy({ onPocket: () => pockets++ });
+  for (let i = 0; i < 40 && !p.pocket; i++) p.judged('hit');
+  assert.ok(p.pocket && pockets === 1);
+  p.judged('miss');
+  assert.equal(p.level, 1, 'safe in the pocket');
+  p.update(POCKET_BEATS + 1);
+  assert.ok(!p.pocket && p.level < 1 && p.tier >= 3);
+  // Around a threshold it stays put
+  const f = new Energy(); let changes = 0; f.onTier = () => changes++;
+  for (let i = 0; i < 3; i++) f.judged('hit');
+  for (let i = 0; i < 20; i++) { f.add(-0.04); f.add(0.04); }
+  assert.equal(changes, 1);
+});
+
+test('the walking line lies under every swing chord, ready to be switched to', () => {
+  const s = new Song({ startStage: 24, rng: seeded(9) });
+  s.ensure(160);
+  for (const g of s.gates.filter(g => g.end !== null)) {
+    const four = s.bass.filter(b => b.owner === g), two = four.filter(b => !b.walkOnly);
+    assert.deepEqual(four.map(b => b.beat - g.beat), four.map((_, i) => i), 'one on every beat');
+    assert.ok(two.every(b => b.beat % 2 === 0 && b.iv === 0 && b.walk) && two.length === four.length / 2);
+    assert.ok(four[0].first && four[0].walk.iv === 0);
+  }
+});
+
+test('fills stay off the call, and more energy means more going on', async () => {
+  const { energise } = await import('../js/grooves.js');
+  const count = (tier, o = {}) => { const hits = []; for (let n = 4; n < 8; n++) energise(n, (d, at, l) => hits.push([d, n % 4 + at, l]), { tier, eighth: 2 / 3, rng: () => 0, ...o }); return hits; };
+  for (const fill of [null, 'small', 'big']) for (let t = 1; t <= 4; t++) assert.ok(count(t, { fill }).length >= count(t - 1, { fill }).length);
+  assert.equal(count(1, { fill: 'big' }).length, 0, 'the relaxed band is as it was');
+  for (const fillBeat of [2, 3]) {
+    const f = count(3, { fill: 'small', fillBeat }).filter(([d]) => d !== 'snap');
+    assert.ok(f.length && f.every(([, at, l]) => at >= fillBeat && at < fillBeat + 1 && l < 0.4));
+  }
 });

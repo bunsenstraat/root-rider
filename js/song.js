@@ -12,7 +12,7 @@
 // Each key starts with a free "home" chord: the tonic, with the bass on it
 // whatever lane you're in, so you know where I is before the band moves.
 
-import { grooveOf, stepOf } from './grooves.js';
+import { GROOVES, grooveOf, stepOf } from './grooves.js';
 import { PROGRESSIONS, MINOR_PROGS, planPositions, pc, chordSymbol, romanFor, secondaryOf, keyName, colourChord, laneName, laneRoot, laneChordName, COLOUR_QUALITY, CHORD_TONES } from './theory.js';
 import { STAGES } from './stages.js';
 
@@ -58,7 +58,7 @@ export class Song {
     this.tempo = [{ beat: 0, time: 0, spb: 60 / st.bpm }];
     this.gates = [];
     this.comp = [];   // { beat, dur, notes, vel }
-    this.bass = [];   // { beat, dur, gate, first }
+    this.bass = [];   // { beat, dur, gate, owner, first, iv, walk?, walkOnly? }
     this.phrases = [];
     this.key = Math.floor(rng() * 12);
     this.phrasesInKey = 0;
@@ -369,7 +369,7 @@ export class Song {
     const ok = hits.filter(h => h.b === call || h.b < end - 0.99).sort((a, b) => a.b - b.b);
     ok.forEach((h, i) => {
       const nb = i + 1 < ok.length ? ok[i + 1].b : end;
-      this.comp.push({ beat: h.b, dur: Math.max(0.3, nb - h.b - 0.05), notes: gate.notes, vel: h.vel * groove.touch, bassed: !gate.rootless && !gate.guide });
+      this.comp.push({ beat: h.b, dur: Math.max(0.3, nb - h.b - 0.05), notes: gate.notes, vel: h.vel * groove.touch, call: h.b === call, bassed: !gate.rootless && !gate.guide });
     });
 
     // Bass (you): the groove's line — in swing half notes on 1 and 3 — never
@@ -378,17 +378,31 @@ export class Song {
     // and move on the downbeat, or move early if you've heard it. `gate` on
     // each event is the chord sounding at that moment; `iv` how far above
     // the root the line goes, if you're on it.
-    const line = [], tones = CHORD_TONES[gate.quality];
-    for (let bar = beat; bar < next.beat - 0.01; bar += 4) {
-      const n = (bar - beat) / 4;
-      const now = groove.bass(n, false), then = groove.bass(n, true);
-      now.forEach(([at], i) => {
-        const b = bar + at, called = b >= next.call - 1e-9;
-        if (b < next.beat - 0.01) line.push({ b, called, iv: stepOf((called ? then : now)[i][1], tones) });
-      });
+    // In swing the walking line comes along too: which of the two you hear is
+    // decided when it's played, by the energy (conductor.js).
+    const tones = CHORD_TONES[gate.quality];
+    const lineOf = g => {
+      const line = [];
+      for (let bar = beat; bar < next.beat - 0.01; bar += 4) {
+        const n = (bar - beat) / 4;
+        const now = g.bass(n, false), then = g.bass(n, true);
+        now.forEach(([at], i) => {
+          const b = bar + at, called = b >= next.call - 1e-9;
+          if (b < next.beat - 0.01) line.push({ beat: b, called, iv: stepOf((called ? then : now)[i][1], tones) });
+        });
+      }
+      line.forEach((x, i) => { x.dur = Math.min(2.6, (line[i + 1] ? line[i + 1].beat : next.beat) - x.beat) - 0.05; });
+      return line;
+    };
+    const line = lineOf(groove);
+    if (groove === GROOVES.swing) {
+      for (const w of lineOf(GROOVES.walk)) {
+        const two = line.find(x => x.beat === w.beat);
+        if (two) two.walk = { iv: w.iv, dur: w.dur };
+        else line.push({ ...w, walkOnly: true });
+      }
+      line.sort((a, b) => a.beat - b.beat);
     }
-    line.forEach(({ b, called, iv }, i) => {
-      this.bass.push({ beat: b, dur: Math.min(2.6, (line[i + 1] ? line[i + 1].b : next.beat) - b) - 0.05, gate: called ? next : gate, owner: gate, first: b === beat, iv });
-    });
+    for (const { called, ...x } of line) this.bass.push({ ...x, gate: called ? next : gate, owner: gate, first: x.beat === beat });
   }
 }

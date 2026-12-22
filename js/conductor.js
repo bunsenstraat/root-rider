@@ -7,7 +7,7 @@
 
 import { audio } from './audio.js';
 import { bassMidi, laneRoot } from './theory.js';
-import { grooveOf } from './grooves.js';
+import { GROOVES, grooveOf, energise } from './grooves.js';
 
 // Everything, the bass included, is handed to the audio clock this far
 // ahead. A busy phone can wake the timer late; with a short lookahead that
@@ -25,6 +25,8 @@ export class Conductor {
     this.compIdx = 0;
     this.bassIdx = 0;
     this.timer = null;
+    this.energy = null; // energy.js; without one the band stays relaxed
+    this.tier = 1;      // the energy the band plays at: changes on a bar line
     this.liveBass = null; // { voice, ev, midi, at }
     this.bassLog = [];    // bass notes as scheduled, for the visuals
   }
@@ -94,12 +96,16 @@ export class Conductor {
     while (this.compIdx < song.comp.length && this.at(song.comp[this.compIdx].beat) < horizon) {
       const ev = song.comp[this.compIdx++];
       const spb = song.spbAt(ev.beat);
-      audio.chord(ev.notes, this.at(ev.beat), ev.dur * spb, ev.vel, ev.bassed);
+      // Holding back: only the chords themselves and the downbeats
+      if (this.tier === 0 && !ev.call && ev.beat % 4) continue;
+      audio.chord(ev.notes, this.at(ev.beat), ev.dur * spb, ev.vel * [0.88, 1, 1, 1.05, 1.1][this.tier], ev.bassed);
     }
 
     // Bass — you
     while (this.bassIdx < song.bass.length && this.at(song.bass[this.bassIdx].beat) < horizon) {
-      const ev = song.bass[this.bassIdx++];
+      let ev = song.bass[this.bassIdx++];
+      if (this.tier >= 2 && ev.walk) ev = { ...ev, ...ev.walk };
+      else if (this.tier < 2 && ev.walkOnly) continue;
       const deg = ev.gate.free ? 0 : this.getDegree(ev);
       this.playBass(ev, deg, this.at(ev.beat));
     }
@@ -125,7 +131,7 @@ export class Conductor {
     const spb = this.song.spbAt(ev.beat);
     let len = ev.dur;
     // Now and then a ghost note skips in before the next one, as players do
-    const { ghost, eighth } = grooveOf(ev.owner.phrase.effect);
+    const { ghost, eighth } = this.groove(ev.owner.phrase);
     if (ghost && !this.song.script && Math.random() < ghost) {
       len = Math.ceil(ev.dur) - 1 + eighth;
       audio.bassGhost(when + len * spb, 0.4);
@@ -179,9 +185,29 @@ export class Conductor {
     const gate = this.gateStartingAt(n);
     if (gate && gate.stageStart && n > 4) audio.drum('crash', t, 0.35, -0.3);
     if (gate && gate.keyStart) audio.drum('rideBell', t, 0.3, 0.25);
-    const phrase = song.phraseAt(n);
-    const hit = (name, at, level, pan) => audio.drum(name, t + at * spb, level, pan);
-    grooveOf(phrase && phrase.effect).drums(n, hit, { pocket: this.pocket, rng: Math.random, bpm: 60 / spb });
+    const b = n % 4, was = this.tier;
+    if (b === 0) this.tier = this.energy ? this.energy.tier : 1;
+    const groove = this.groove(song.phraseAt(n)), drive = [0.7, 1, 1.25, 1.35, 1.45][this.tier];
+    const hit = (name, at, level, pan) => audio.drum(name, t + at * spb, level * drive, pan);
+    groove.drums(n, hit, { pocket: this.pocket, rng: Math.random, bpm: 60 / spb });
+
+    if (!this.energy) return;
+    const coming = this.gateStartingAt(n - b + 4);
+    const start = g => (!g || g.phrase.gates[0] !== g ? null : g.free ? 'key' : 'phrase');
+    energise(n, hit, {
+      tier: this.tier, eighth: groove.eighth, rng: Math.random,
+      fill: { key: 'big', phrase: 'small' }[start(coming)] || null,
+      // Before the call if that comes late in the bar, else after it
+      fillBeat: coming && coming.call - (n - b) > 2.5 ? 2 : 3,
+      landing: gate && gate.stageStart ? null : start(gate), // that one has its crash
+      up: this.tier > was,
+    });
+  }
+
+  // The groove of a phrase; swing walks once the energy is there
+  groove(phrase) {
+    const g = grooveOf(phrase && phrase.effect);
+    return g === GROOVES.swing && this.tier >= 2 ? GROOVES.walk : g;
   }
 
   gateStartingAt(n) {

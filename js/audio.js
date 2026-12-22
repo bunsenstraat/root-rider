@@ -137,6 +137,9 @@ class Audio {
       hat: () => this.renderHiss(sr, 0.06, 'highpass', 7500, 0.045),
       dust: () => this.renderHiss(sr, 0.22, 'bandpass', 1500, 0.15),
       crackle: () => this.renderCrackle(sr),
+      tomHi: () => this.renderTone(sr, 0.45, [[158, 1], [251, 0.4], [340, 0.15]], 0.32),
+      tomLo: () => this.renderTone(sr, 0.55, [[104, 1], [166, 0.4], [229, 0.15]], 0.42),
+      snap: () => this.renderSnap(sr),
     };
     for (const [k, f] of Object.entries(drumJobs)) this.drums[k] = await f();
     const order = [...SAMPLE_ANCHORS].sort((a, b) => Math.abs(a - 60) - Math.abs(b - 60));
@@ -433,6 +436,21 @@ class Audio {
       g.gain.exponentialRampToValueAtTime(0.001, decay);
       n.connect(f); f.connect(g); g.connect(oac.destination);
       n.start(0);
+    });
+  }
+
+  // A few people snapping their fingers, not quite together
+  renderSnap(sr) {
+    return this.offline(0.16, sr, oac => {
+      for (const [at, f, a] of [[0, 1900, 1], [0.009, 2300, 0.7], [0.017, 1650, 0.6]]) {
+        const n = this.noiseSource(oac, 0.12), bp = oac.createBiquadFilter(), g = oac.createGain();
+        bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 3.5;
+        g.gain.setValueAtTime(0, 0);
+        g.gain.setValueAtTime(a, at);
+        g.gain.exponentialRampToValueAtTime(0.001, at + 0.07);
+        n.connect(bp); bp.connect(g); g.connect(oac.destination);
+        n.start(0);
+      }
     });
   }
 

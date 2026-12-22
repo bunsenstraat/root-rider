@@ -65,13 +65,21 @@ switch back (`js/extras.js`, looks in `js/arcade.js`):
   in any other lane you hear that lane's root), *samba* or *lo-fi*. *Rootless* (×1.5) and *guide tones only*,
   just the 3rd and 7th (×2), for two. Sometimes there are two to choose
   from. The coach ignores the hard ones.
-- **In the pocket:** roots and bonuses charge the sun; when it's full, four
-  bars of double points, and the city goes off.
 
 They appear only after a root you got right, are over before the piano
 calls the next chord, never count for the coach, and while you chase
 sparks your bass holds the root. A trail says nothing about the next chord.
 The title screen can switch them off.
+
+### The place follows you
+
+Energy (`js/energy.js`) rises with roots and bonuses and drops with misses,
+and the band and the city go along: after a few misses the band holds back;
+you start in a relaxed two-feel; then **the bass walks**; then finger snaps
+and drum fills before new progressions; then crashes and searchlights. At
+full energy you're **in the pocket**: four bars of double points. Changes
+come on the bar line, fills stay clear of the piano's call, and the coach
+doesn't look at any of it.
 
 ### It grows with you
 

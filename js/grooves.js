@@ -47,7 +47,7 @@ export const GROOVES = {
       const b = n % 4;
       hit('ride', 0, b % 2 ? 0.58 : 0.46, 0.25);
       if (b % 2) { hit('ride', SWUNG, 0.36, 0.25); hit('chick', 0, 0.55, 0.3); }
-      hit('kick', 0, 0.2);
+      hit('kick', 0, b === 0 ? 0.36 : 0.27);
       if (b === 0 && rng() < 0.35) hit('snare', SWUNG, 0.15, -0.15);
       if (b === 3 && rng() < 0.4) hit('snare', SWUNG, 0.22, -0.15);
       if (pocket) { if (b % 2) hit('rim', 0, 0.26, -0.2); else hit('ride', SWUNG, 0.2, 0.25); }
@@ -105,6 +105,33 @@ export const GROOVES = {
   },
 };
 export const grooveOf = effect => GROOVES[effect] || GROOVES.swing;
+
+// What the energy (energy.js) adds on top of any groove.
+//   fill     null, 'small' (a new progression is coming) or 'big' (a new key:
+//            HOME comes next, nothing to listen for)
+//   fillBeat the beat of the bar a small fill goes on: never the one where
+//            the piano calls the chord
+//   landing  this beat is the first of a new 'phrase' or 'key'
+//   up       the energy has just gone up a tier
+export function energise(n, hit, { tier, eighth, fill = null, fillBeat = 3, landing = null, up = false, rng }) {
+  const b = n % 4;
+  if (tier >= 3 && b % 2) hit('snap', 0, 0.3, -0.3);
+  if (tier >= 4 && b % 2 === 0) hit('chick', eighth, 0.24, 0.3);
+  if (landing === 'key' && tier >= 3) hit('crash', 0, 0.3, -0.3);
+  else if (landing === 'phrase' && tier >= 4) hit('crash', 0, 0.2, 0.35);
+  else if (up) hit('crash', 0, 0.2, -0.3);
+
+  // Fills: triplets in swing, sixteenths when it's straight
+  const grid = eighth > 0.6 ? [0, 1 / 3, 2 / 3] : [0, 1 / 4, 1 / 2, 3 / 4];
+  const loud = tier >= 4 ? 1 : 0.8;
+  const roll = drums => grid.forEach((at, k) => { const d = drums[k % drums.length]; if (d) hit(d, at, (0.2 + 0.05 * k) * loud, k % 2 ? 0.2 : -0.2); });
+  if (fill === 'big' && tier >= 2) {
+    if (b === 2 && tier >= 3) roll(['snare', 'snare', 'tomHi', 'tomHi']);
+    if (b === 3) roll(['tomHi', 'tomLo', 'tomLo', 'snare']);
+  } else if (fill === 'small' && tier >= 3 && b === fillBeat) {
+    roll([['snare', 'tomHi', 'tomLo', 'tomLo'], ['snare', null, 'snare', 'snare'], [null, 'tomHi', 'tomLo', 'snare']][Math.floor(rng() * 3)]);
+  }
+}
 
 // A step of the bass line, in semitones above the chord's root
 export function stepOf(name, [t3, t5, t7]) {

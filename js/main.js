@@ -274,6 +274,9 @@ async function startRide(stageIdx, { tutorial: tut = false, picked: pick = false
     settings.met = settings.met || {};
     game.extras = new Extras({ song, game, conductor, onEvent: onExtra, seen: settings.met, bot: BOT });
   }
+  if (tutorial) game.energy = null;
+  else game.energy.onTier = onTier;
+  conductor.energy = game.energy;
   song.ensure(16);
   shownKey = null;
   ccPrev = null;
@@ -421,6 +424,15 @@ function flashHint(text, ms = 2600) {
   $('hint').classList.remove('hidden');
   clearTimeout(hintTimer);
   hintTimer = setTimeout(() => $('hint').classList.add('hidden'), ms);
+}
+
+// The energy went up or down a tier. Most of it you hear and see; a word only
+// for the two big moments
+function onTier(tier, from) {
+  if (tier < from) return;
+  world.arcade.event('tier', { tier });
+  if (tier === 2) popBonus('🚶 Walking!');
+  else if (tier === 4) popBonus('🔥 The band is cooking!', true);
 }
 
 function onExtra(type, data) {
@@ -815,7 +827,7 @@ function frame(now) {
     if (cur && cur.key !== shownKey) { shownKey = cur.key; world.setKey(cur.key); }
   }
 
-  world.update(dt, { beat, gates, lanes, deg, extras: game && state !== 'title' ? game.extras : null, effect });
+  world.update(dt, { beat, gates, lanes, deg, extras: game && state !== 'title' ? game.extras : null, effect, energy: game && state !== 'title' ? game.energy : null });
   if (state === 'playing') updateHudLive();
   requestAnimationFrame(frame);
 }

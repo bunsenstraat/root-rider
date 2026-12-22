@@ -510,7 +510,7 @@ export class World {
     });
   }
 
-  update(dt, { beat, gates, lanes, deg, extras = null, effect = null }) {
+  update(dt, { beat, gates, lanes, deg, extras = null, effect = null, energy = null }) {
     this.beat = beat;
     this.lanes = lanes;
     const n = lanes.length;
@@ -534,7 +534,7 @@ export class World {
     this.roadHalf += (n * W / 2 - this.roadHalf) * (1 - Math.exp(-dt * 4));
     const ru = this.roadMat.uniforms;
     ru.uHalf.value = this.roadHalf;
-    ru.uPulse.value = this.pulse;
+    ru.uPulse.value = this.pulse * (0.7 + 0.7 * this.arcade.energy);
     ru.uBarPulse.value = barPulse;
 
     // Bike: spring to its lane, bank into the turn, bob on the beat
@@ -576,8 +576,10 @@ export class World {
     this.sunMesh.position.set(0, 28, z - 470);
     this.sunMat.uniforms.uPulse.value = barPulse;
     this.city.position.set(0, 0, z);
-    this.poseCity(Math.max(0, beat), this.arcade.pocket);
-    this.city.material.color.setHex(0x07040f).lerp(this.color, this.arcade.pocket * 0.035);
+    const lively = Math.max(this.arcade.pocket, 0.45 * this.arcade.above(0.42));
+    this.poseCity(Math.max(0, beat), lively);
+    this.stars.material.opacity = 0.5 + 0.5 * this.arcade.energy;
+    this.city.material.color.setHex(0x07040f).lerp(this.color, lively * 0.035);
     ru.uPocket.value = this.arcade.pocket;
 
     // Pillars: one pair per bar, from just behind you to far ahead
@@ -596,7 +598,7 @@ export class World {
     this.pillarMat.color.copy(this.color).multiplyScalar(glow);
 
     this.updateGates(dt, beat, gates);
-    this.arcade.update(dt, beat, extras, effect);
+    this.arcade.update(dt, beat, extras, effect, energy);
     this.updateParticles(dt);
     this.updateRings(dt);
     this.renderer.render(this.scene, this.camera);

@@ -24,7 +24,7 @@ export class Arcade {
     this.scene = world.scene;
     this.time = 0;
     this.pocket = 0; // eased 0–1
-    this.meter = 0;
+    this.energy = 0; // eased 0–1 (energy.js)
     this.live = new Map(); // item → its mesh
     this.pools = { spark: [], clam: [], beam: [], gem: [] };
     this.mood = { bossa: 0, walk: 0, samba: 0, lofi: 0 }; // eased: the style's scenery
@@ -37,6 +37,7 @@ export class Arcade {
     this.buildWeather();
     this.buildCorona();
     this.buildStreaks();
+    this.buildLights();
   }
 
   haloTexture() {
@@ -241,6 +242,37 @@ export class Arcade {
     this.scene.add(this.streaks);
   }
 
+  // Searchlights over the city once the place gets going, swaying in time
+  buildLights() {
+    const beam = new THREE.CylinderGeometry(5, 0.8, 300, 8, 1, true);
+    beam.translate(0, 150, 0);
+    this.lights = Array.from({ length: 8 }, (_, i) => {
+      const mat = glow(0xffffff, 0);
+      mat.fog = false;
+      mat.side = THREE.DoubleSide;
+      const m = new THREE.Mesh(beam, mat);
+      m.renderOrder = -9;
+      m.visible = false;
+      this.scene.add(m);
+      return { m, x: (i - 3.5) * 62, side: i < 4 ? -1 : 1 };
+    });
+  }
+  updateLights(beat) {
+    const w = this.world, on = this.above(0.55), z = w.sunMesh.position.z + 20;
+    this.lights.forEach(({ m, x, side }, i) => {
+      m.visible = on > 0.01;
+      if (!m.visible) return;
+      const mine = Math.floor(beat) % 2 === i % 2; // they take turns
+      m.position.set(x, 0, z);
+      m.rotation.z = calm ? -side * 0.25 : Math.sin(beat * Math.PI / 8 + i * 0.8) * 0.5 - side * 0.1;
+      m.material.color.copy(w.color).lerp(GOLD, i % 2 ? 0.6 : 0.1);
+      m.material.opacity = on * (0.07 + (mine && !calm ? 0.2 * w.pulse : 0.03));
+    });
+  }
+
+  // How far the energy is above x, 0–1
+  above(x) { return Math.max(0, Math.min(1, (this.energy - x) / (1 - x))); }
+
   // ── EVENTS ──
   event(type, data = {}) {
     const w = this.world;
@@ -251,6 +283,7 @@ export class Arcade {
     else if (type === 'clam') { w.burst(at, RED, 22, 4); w.shake = Math.max(w.shake, 0.35); }
     else if (type === 'hop') { this.hopAt = this.time; this.roll = this.pocket > 0.5 && !calm ? 1 : 0; }
     else if (type === 'gem') { const c = new THREE.Color(GEM_LOOK[data.gem].color); w.burst(at, c, 70, 9); w.burst(at, new THREE.Color(0xffffff), 20, 5); }
+    else if (type === 'tier') { for (let k = -1; k <= 1; k += 2) w.burst(new THREE.Vector3(k * w.roadHalf, 0.8, w.bike.position.z - 8), w.color, 14 + 10 * data.tier, 5 + data.tier); }
     else if (type === 'pocket') { w.burst(new THREE.Vector3(w.bikeX, 1, w.bike.position.z), GOLD, 90, 12); }
   }
 
@@ -267,17 +300,17 @@ export class Arcade {
   // extras: the state, or null (title screen, tutorial, switched off)
   ease(a, b, dt, k) { return a + (b - a) * (1 - Math.exp(-dt * k)); }
   // effect: the gem the band is playing under, if any
-  update(dt, beat, extras, effect = null) {
+  update(dt, beat, extras, effect = null, energy = null) {
     this.time += dt;
     const ease = (a, b, k) => this.ease(a, b, dt, k);
     const inPocket = !!(extras && extras.pocket);
     this.pocket = ease(this.pocket, inPocket ? 1 : 0, inPocket ? 5 : 1.6);
-    this.meter = ease(this.meter, extras ? (inPocket ? 1 : extras.meter) : 0, 3);
+    this.energy = ease(this.energy, energy ? energy.level : 0, 2);
     const w = this.world;
 
     const u = this.coronaMat.uniforms;
     u.uColor.value.copy(w.color);
-    u.uCharge.value = this.meter;
+    u.uCharge.value = this.energy;
     u.uPocket.value = this.pocket;
     u.uTime.value = calm ? 0 : this.time;
     u.uPulse.value = w.pulse;
@@ -287,6 +320,7 @@ export class Arcade {
     this.updateItems(dt, beat, extras ? extras.active : null);
     this.updateEffect(dt, beat, effect);
     this.updateStreaks(dt);
+    this.updateLights(Math.max(0, beat));
   }
 
   updateItems(dt, beat, active) {
@@ -413,7 +447,7 @@ export class Arcade {
   }
 
   updateStreaks(dt) {
-    const amount = Math.max(this.pocket, this.rush);
+    const amount = Math.max(this.pocket, this.rush, 0.5 * this.above(0.6));
     const on = amount > 0.02 && this.streakN > 0;
     this.streaks.visible = on;
     if (!on) return;
