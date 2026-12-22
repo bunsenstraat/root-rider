@@ -19,6 +19,10 @@ export const NUMERALS = ['I', '♭II', 'ii', '♭III', 'iii', 'IV', '♯IV', 'V'
 export const COLOUR_LANES = { 12: 'I6', 19: 'Vsus' };
 export const COLOUR_QUALITY = { 12: '6', 19: '7sus4' };
 export const laneRoot = lane => lane % 12;
+// The one note that tells a chord from its twin on the same root: I and I6,
+// V and Vsus. [semitones above the root, its name]
+export const TELLTALE = { Maj7: [11, '7th'], '6': [9, '6th'], '7': [4, '3rd'], '7sus4': [5, '4th'] };
+export const hasTwin = (lane, lanes) => lanes.some(l => l !== lane && laneRoot(l) === laneRoot(lane));
 export const laneName = lane => COLOUR_LANES[lane] || NUMERALS[lane];
 
 // The major scale, for the 1–7 keyboard shortcuts.

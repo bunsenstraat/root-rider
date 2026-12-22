@@ -756,3 +756,25 @@ test('at the lowest energy the piano plays as much, and as firmly, as at the sta
   assert.ok(low.length > 20);
   assert.deepEqual(low, play(1));
 });
+
+test('the right root in the other colour is half right, not a miss', async () => {
+  const { Game } = await import('../js/game.js');
+  const s = new Song({ startStage: 5, rng: seeded(3) });
+  s.ensure(400);
+  let now = 0;
+  const seen = [], game = new Game({ song: s, conductor: { heardBeat: () => now, onLaneChange() {} }, onEvent: (t, d) => t === 'judge' && seen.push(d) });
+  const twin = { 0: 12, 12: 0, 7: 19, 19: 7 };
+  for (; now < 300; now += 0.05) {
+    const g = s.gates[game.judgeIdx];
+    if (g && !g.free && now > g.beat - 1 && now < g.beat) game.setDegree(twin[g.lane] ?? g.lane, false);
+    const before = game.combo, n = seen.length;
+    game.update();
+    if (seen.length > n && seen[n].result === 'near') assert.equal(game.combo, before, 'the run holds');
+  }
+  const near = seen.filter(d => d.result === 'near');
+  assert.ok(near.some(d => d.gate.lane === 12) && near.some(d => d.gate.lane === 19) && near.some(d => d.gate.lane === 0));
+  assert.ok(near.every(d => d.points > 0 && twin[d.gate.lane] === d.got));
+  assert.equal(game.stats.miss, 0);
+  assert.equal(game.stats.near, near.length);
+  assert.ok(game.energy.level >= 0.3, 'and it costs no energy');
+});

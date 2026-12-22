@@ -300,7 +300,7 @@ export class World {
   bassPulse(kind) {
     const r = this.rings[this.ringNext];
     this.ringNext = (this.ringNext + 1) % this.rings.length;
-    r.material.color.set({ root: 0x6bffb0, wrong: 0xff3b5c, home: 0xffd27a, hold: 0xb8b0e8 }[kind]);
+    r.material.color.set({ root: 0x6bffb0, near: 0xc8ff6b, wrong: 0xff3b5c, home: 0xffd27a, hold: 0xb8b0e8 }[kind]);
     r.userData.life = 1;
   }
 
@@ -471,12 +471,12 @@ export class World {
     const tile = u.tiles[i];
     const label = u.labels[i];
     u.flash = 1;
-    if (result === 'hit' || result === 'late' || result === 'ahead') {
-      const col = { hit: 0x6bffb0, late: 0xc8ff6b, ahead: 0xffd27a }[result];
+    if (result === 'hit' || result === 'late' || result === 'ahead' || result === 'near') {
+      const col = { hit: 0x6bffb0, late: 0xc8ff6b, ahead: 0xffd27a, near: 0xc8ff6b }[result];
       tile.material.color.set(col);
       tile.material.opacity = 0.75;
       label.material.opacity = Math.max(label.material.opacity, 0.9);
-      this.burst(bikePos, new THREE.Color(col), result === 'late' ? 28 : result === 'ahead' ? 70 : 46, result === 'ahead' ? 9 : 7);
+      this.burst(bikePos, new THREE.Color(col), result === 'late' || result === 'near' ? 28 : result === 'ahead' ? 70 : 46, result === 'ahead' ? 9 : 7);
       this.burst(bikePos, this.color, 20, 5);
     } else {
       tile.material.color.set(0xffb347);

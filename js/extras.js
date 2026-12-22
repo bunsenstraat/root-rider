@@ -60,7 +60,7 @@ export class Extras {
     this.active = null;
     const effect = g.phrase.effect;
     if (effect) { this.armed = null; this.gemRest = g.beat + GEM_REST; }
-    if (result === 'miss' || result === 'late' || effect === 'double') return; // you're busy enough
+    if (result === 'miss' || result === 'late' || result === 'near' || effect === 'double') return; // you're busy enough
     // A shuffled road needs its HOME chord for reading
     if (g.free && g.labelMode === 'shuffled') return;
     const free = this.freeBeats(g).filter(b => b > this.beat + 0.45);

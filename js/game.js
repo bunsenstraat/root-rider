@@ -6,13 +6,13 @@
 // offset taken out), so a phone's slow audio output doesn't count against
 // you.
 
-import { SCALE_DEGREES } from './theory.js';
+import { SCALE_DEGREES, laneRoot } from './theory.js';
 import { Energy } from './energy.js';
 
 const GRACE_SEC = 0.2;
 
 // The coach: every WINDOW chords at the current level, ≥ UP of the credit
-// (a root = 1, late = ½, miss = 0) moves you a rung up, below DOWN a rung
+// (a root = 1, late or the root's other colour = ½, miss = 0) moves you a rung up, below DOWN a rung
 // down; in between you stay and consolidate. Three misses in the last five
 // step down straight away — no waiting to be rescued. Six clean roots in a
 // row step up straight away.
@@ -41,7 +41,7 @@ export class Game {
     this.bestCombo = 0;
     this.over = false;
     this.stage = song.stageIdx;
-    this.stats = { hit: 0, ahead: 0, late: 0, miss: 0, byDeg: {}, confusions: {} };
+    this.stats = { hit: 0, ahead: 0, late: 0, near: 0, miss: 0, byDeg: {}, confusions: {} };
     this.lastBeat = 0;
     this.energy = new Energy(); // null in the tutorial
     this.extras = null; // the arcade bits, if they're on (extras.js)
@@ -140,7 +140,7 @@ export class Game {
       let result = null;
       if (atGate === g.lane) result = this.wasAhead(g) ? 'ahead' : 'hit';
       else if (this.deg === g.lane && pb <= g.beat + graceBeats) result = 'late';
-      else if (pb > g.beat + graceBeats) result = 'miss';
+      else if (pb > g.beat + graceBeats) result = laneRoot(atGate) === laneRoot(g.lane) ? 'near' : 'miss'; // near: I for I6, V for Vsus: the root was right
       if (!result) break; // still inside the grace window
 
       g.result = result;
@@ -170,19 +170,20 @@ export class Game {
 
   record(g, result, got) {
     const s = this.stats;
-    const d = s.byDeg[g.lane] || (s.byDeg[g.lane] = { hit: 0, late: 0, miss: 0 });
+    const d = s.byDeg[g.lane] || (s.byDeg[g.lane] = { hit: 0, late: 0, near: 0, miss: 0 });
     d[result === 'ahead' ? 'hit' : result]++;
     s[result]++;
     if (result === 'ahead') s.hit++;
     let points = 0;
-    if (result === 'miss') {
-      this.combo = 0;
+    if (result === 'miss' || result === 'near') {
       const k = g.lane + '>' + got;
       s.confusions[k] = (s.confusions[k] || 0) + 1;
-    } else {
-      points = Math.round({ ahead: 150, hit: 100, late: 50 }[result] * this.mult * this.scoreMult * g.mult * (this.extras && this.extras.pocket ? 2 : 1));
+    }
+    if (result === 'miss') this.combo = 0;
+    else {
+      points = Math.round({ ahead: 150, hit: 100, late: 50, near: 50 }[result] * this.mult * this.scoreMult * g.mult * (this.extras && this.extras.pocket ? 2 : 1));
       this.score += points;
-      this.combo++;
+      if (result !== 'near') this.combo++; // the run holds, but doesn't grow
       this.bestCombo = Math.max(this.bestCombo, this.combo);
     }
     this.onEvent('judge', { gate: g, result, got, points });
@@ -195,7 +196,7 @@ export class Game {
     if (g.stage !== this.target) return;
     // A gem that makes it harder was your dare, not your level
     if (g.mult > 1) return;
-    this.form.push({ ahead: 1, hit: 1, late: 0.5, miss: 0 }[result]);
+    this.form.push({ ahead: 1, hit: 1, late: 0.5, near: 0.5, miss: 0 }[result]);
     const recentMisses = this.form.slice(-5).filter(x => x === 0).length;
     if (recentMisses >= 3) return this.moveLevel(-1);
     // Clearly at home here: clean roots in a row, no need to wait for 8.

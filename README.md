@@ -47,7 +47,9 @@ stakes, nothing saved to your mastery.
   A progression you haven't heard yet is always called at least two beats
   early: you can't be expected to predict a coin flip.
 - Combo multiplier up to ×4. LATE (fixed within the grace window) keeps
-  your combo at half points.
+  your combo at half points. I for I6, or V for Vsus (or the other way
+  round): the root was right, so that's lime and half points too, and it
+  says which note to listen for. That note is pink on the keyboard.
 
 ### Bonuses
 

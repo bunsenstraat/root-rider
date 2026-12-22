@@ -16,7 +16,7 @@ export const POCKET_BEATS = 16;
 const START = 0.3, AFTER_POCKET = 0.8;
 const TIERS = [0.18, 0.42, 0.64, 0.84]; // up at these…
 const SLACK = 0.08;                     // …down this far below, so it doesn't flicker
-const GAIN = { hit: 0.05, ahead: 0.08, late: -0.03 };
+const GAIN = { hit: 0.05, ahead: 0.08, late: -0.03, near: 0.02 };
 const MISS = 0.16, MISS_AGAIN = 0.24, MISS_DARE = 0.08;
 
 export class Energy {

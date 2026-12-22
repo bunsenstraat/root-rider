@@ -7,7 +7,7 @@ import { Game } from './game.js';
 import { Extras } from './extras.js';
 import { World } from './scene.js';
 import { LEVELS, SECTIONS, describeStep, fromV4, fromV5 } from './stages.js';
-import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions, spellChordNote, spellDegree, keyName, laneName, laneRoot } from './theory.js';
+import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions, spellChordNote, spellDegree, keyName, laneName, laneRoot, TELLTALE, hasTwin } from './theory.js';
 import { TUTORIAL_STAGE, tutorialScript } from './tutorial.js';
 import { sf2Active, sf2Voice, sf2Install, sf2Uninstall, sf2Store, sf2Load, sf2Forget, sf2SelectPreset, sf2Info, sf2Layers, SF2_PRESET_STORAGE_KEY } from './soundfont.js';
 
@@ -348,11 +348,13 @@ function onEvent(type, data) {
       // gold ahead, lime late, red miss). Words only for information: on a
       // miss, what you played instead.
       const name = `${g.func || g.numeral} · ${g.symbol} <span class="pos">${voicingName(g)}</span>`;
-      const colour = { ahead: '#ffd27a', hit: '#6bffb0', late: '#c8ff6b', miss: '#ff3b5c' }[data.result];
+      const colour = { ahead: '#ffd27a', hit: '#6bffb0', late: '#c8ff6b', near: '#c8ff6b', miss: '#ff3b5c' }[data.result];
+      const tell = telltale(g);
       const at = g.lanes.indexOf(data.got);
       const gotName = (g.laneNumerals[at] || laneName(data.got)) + (g.labelMode === 'numerals' ? '' : ` · ${g.laneLabels[at]}`);
-      popJudge(name, colour, data.result === 'miss' ? `you played ${gotName}` : '');
-      if (game.stats.hit + game.stats.late + game.stats.miss >= 3) $('hint').classList.add('hidden');
+      popJudge(name, colour, data.result === 'miss' ? `you played ${gotName}`
+        : data.result === 'near' ? `right root! listen for the ${TELLTALE[g.quality][1]}${tell === null ? '' : `: ${spellChordNote(g.key, g.deg, tell, g.minor, g.quality)}`}` : '');
+      if (game.stats.hit + game.stats.late + game.stats.near + game.stats.miss >= 3) $('hint').classList.add('hidden');
     }
     updateHud();
   } else if (type === 'key') {
@@ -493,12 +495,13 @@ function updateCaption(beat) {
 }
 
 // Each bass note you play, as you hear it: a ring from the bike and a
-// readout, green on the root, red off it, gold for a HOME chord.
+// readout, green on the root, lime on the root in
+// the other colour (I for I6), red off it, gold for a HOME chord.
 function showBassNote(b) {
   // Before the gate the chord has only just been called: holding the old
   // root there is fine (neutral), not wrong
   const early = b.beat < b.gate.beat - 0.01;
-  const kind = b.gate.free ? 'home' : b.deg === b.gate.lane ? 'root' : early ? 'hold' : 'wrong';
+  const kind = b.gate.free ? 'home' : b.deg === b.gate.lane ? 'root' : early ? 'hold' : laneRoot(b.deg) === laneRoot(b.gate.lane) ? 'near' : 'wrong';
   world.bassPulse(kind);
   const el = $('bassNote');
   const lab = b.gate.laneNumerals[b.gate.lanes.indexOf(b.deg)];
@@ -565,18 +568,27 @@ function toggleKeys() {
 }
 foldKeys(!!settings.keysFolded);
 
+// The note in this voicing that tells a chord from its twin (I6 from I, Vsus
+// from V), if both are on the road
+function telltale(g) {
+  if (g.free || !TELLTALE[g.quality] || !hasTwin(g.lane, g.lanes)) return null;
+  const semis = TELLTALE[g.quality][0];
+  return g.notes.find(n => (((n - g.key - g.deg - semis) % 12) + 12) % 12 === 0) ?? null;
+}
+
 function showChordCard(g, result) {
   const card = $('chordCard');
   const hasRoot = !g.rootless && !g.guide;
   const name = n => spellChordNote(g.key, g.deg, n, g.minor, g.quality);
+  const tell = telltale(g), show = n => (n === tell ? `<em>${name(n)}</em>` : name(n));
   const upper = hasRoot ? g.notes.slice(1) : g.notes;
   const cls = result === 'free' ? 'home' : result === 'miss' ? 'bad' : 'ok';
   const pos = voicingName(g);
   const num = g.func ? `${g.func} <span class="dim">(${g.numeral}7)</span>` : g.numeral;
   card.querySelector('.cc-head').innerHTML = `<span class="${cls}">${num}</span> · ${g.symbol} <span class="pos">${pos}</span>`;
   card.querySelector('.cc-notes').innerHTML = hasRoot
-    ? `<b>${name(g.notes[0])}</b> | ${upper.map(name).join(' ')}`
-    : `(${spellDegree(g.key, g.deg, g.minor, g.quality)}) ${upper.map(name).join(' ')}`;
+    ? `<b>${name(g.notes[0])}</b> | ${upper.map(show).join(' ')}`
+    : `(${spellDegree(g.key, g.deg, g.minor, g.quality)}) ${upper.map(show).join(' ')}`;
   for (const [m, el] of kbKeys) el.setAttribute('class', isBlack(m) ? 'b' : 'w');
   for (const n of ccPrev || []) { const el = kbKeys.get(n); if (el) el.classList.add('ghost'); }
   g.notes.forEach((n, i) => {
@@ -584,6 +596,7 @@ function showChordCard(g, result) {
     if (!el) return;
     el.classList.remove('ghost');
     el.classList.add(hasRoot && i === 0 ? 'root' : 'up');
+    if (n === tell) el.classList.add('tell');
   });
   ccPrev = g.notes;
   card.classList.remove('hidden', 'fresh'); void card.offsetWidth; card.classList.add('fresh');
@@ -628,7 +641,7 @@ function updateHud() {
   $('mult').textContent = `×${game.mult * (x && x.pocket ? 2 : 1)}`;
   $('hud').classList.toggle('pocket', !!(x && x.pocket));
   // The bar: how far up the whole ladder you are (or through the tutorial)
-  const done = game.stats.hit + game.stats.late + game.stats.miss;
+  const done = game.stats.hit + game.stats.late + game.stats.near + game.stats.miss;
   $('stageFill').style.width = tutorial ? `${Math.min(100, (done / tutChords) * 100)}%` : `${((game.stage + 1) / LEVELS.length) * 100}%`;
 }
 
@@ -642,22 +655,22 @@ function bonusLine() {
 
 function showResults() {
   const s = game.stats;
-  const total = s.hit + s.late + s.miss;
+  const total = s.hit + s.late + s.near + s.miss;
   const best = game.score > settings.best;
   if (best) { settings.best = game.score; saveSettings(); }
   $('resTitle').textContent = best ? 'New best score!' : 'Nice ride';
   $('resScore').textContent = game.score.toLocaleString();
   const startedAt = song.gates.length ? song.gates[0].stage : game.stage;
   $('resLines').innerHTML = `Level <b>${startedAt + 1}</b> → peak <b>${game.peak + 1}</b> → ended on <b>${game.stage + 1}</b> · ${LEVELS[game.stage].section}, ${LEVELS[game.stage].bpm} bpm<br>`
-    + `${total} chords · ${s.hit} on the root${s.ahead ? ` (${s.ahead} ahead of the band)` : ''} · ${s.late} late · ${s.miss} missed · best run ${game.bestCombo}`
+    + `${total} chords · ${s.hit} on the root${s.ahead ? ` (${s.ahead} ahead of the band)` : ''} · ${s.late} late · ${s.near ? `${s.near} right root, other colour · ` : ''}${s.miss} missed · best run ${game.bestCombo}`
     + bonusLine();
 
   const degs = Object.keys(s.byDeg).map(Number).sort((a, b) => a - b);
   let html = '<h3>Your ears, by degree</h3>';
   for (const d of degs) {
     const r = s.byDeg[d];
-    const n = r.hit + r.late + r.miss;
-    const pct = n ? Math.round(((r.hit + r.late * 0.5) / n) * 100) : 0;
+    const n = r.hit + r.late + r.near + r.miss;
+    const pct = n ? Math.round(((r.hit + (r.late + r.near) * 0.5) / n) * 100) : 0;
     html += `<div class="degRow"><span class="n">${laneName(d)}</span><span class="bar"><i style="width:${pct}%"></i></span><span class="p">${r.hit + r.late}/${n}</span></div>`;
   }
   const conf = Object.entries(s.confusions).sort((a, b) => b[1] - a[1]).slice(0, 3);
