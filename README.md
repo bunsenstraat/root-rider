@@ -138,7 +138,8 @@ only *reacts* fares on each rung: fine up to Night Shift; to stay in
 - **The chord card** shows the chord just played until the next one: its
   name and position, its notes (`D | A C F`: left-hand root, then the upper
   voices) and a little keyboard with them lit, the previous chord ghosted
-  underneath so you can see which voices held and which moved. Notes are
+  underneath so you can see which voices held and which moved. The ▾ in its
+  corner (or K) folds it away to a 🎹 button. Notes are
   spelled by key and chord role (in E major vi is C♯-7: C♯ E G♯ B; an
   altered dominant's ♯5 is written as ♭13; ♭VII7 in G♭ is E7, not F♭7).
   Numerals follow the chord (iv vs IV, iiø, ♭II7), and minor keys are named

@@ -538,6 +538,27 @@ const kbKeys = new Map();
 let ccPrev = null; // notes of the chord shown before, for the ghost
 
 const voicingName = g => (g.guide ? '3rd + 7th' : g.rootless ? `rootless ${g.form}` : g.form);
+// The piano keyboard folds away to a button
+function foldKeys(folded) {
+  $('chordCard').classList.toggle('folded', folded);
+  $('ccToggle').textContent = folded ? '🎹' : '▾';
+  $('ccToggle').setAttribute('aria-label', folded ? 'Show the piano keyboard' : 'Hide the piano keyboard');
+  $('ccToggle').setAttribute('aria-expanded', String(!folded));
+}
+function toggleKeys() {
+  settings.keysFolded = !settings.keysFolded;
+  saveSettings();
+  foldKeys(settings.keysFolded);
+}
+foldKeys(!!settings.keysFolded);
+$('ccToggle').onclick = toggleKeys;
+// Is a tap on it? A little generous, for thumbs
+function onKeysToggle(x, y) {
+  if ($('chordCard').classList.contains('hidden')) return false;
+  const r = $('ccToggle').getBoundingClientRect();
+  return x > r.left - 8 && x < r.right + 8 && y > r.top - 8 && y < r.bottom + 8;
+}
+
 function showChordCard(g, result) {
   const card = $('chordCard');
   const hasRoot = !g.rootless && !g.guide;
@@ -674,7 +695,8 @@ $('touch').addEventListener('pointermove', e => {
 });
 $('touch').addEventListener('pointerup', e => {
   if (!ptr || e.pointerId !== ptr.id) return;
-  if (!ptr.moved && game && state === 'playing') {
+  if (!ptr.moved && state === 'playing' && onKeysToggle(e.clientX, e.clientY)) toggleKeys();
+  else if (!ptr.moved && game && state === 'playing') {
     const xs = world.laneScreenXs();
     let best = 0;
     xs.forEach((x, i) => { if (Math.abs(x - e.clientX) < Math.abs(xs[best] - e.clientX)) best = i; });
@@ -697,6 +719,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); game.step(-1); }
   else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); game.step(1); }
   else if (e.code === 'Space' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { e.preventDefault(); hop(); }
+  else if (e.key === 'k' || e.key === 'K') toggleKeys();
   else if (/^[1-7]$/.test(e.key)) game.jumpToScaleDegree(parseInt(e.key));
 });
 

@@ -39,7 +39,7 @@
     <div id="sign"></div>
     <div id="hint" class="hidden"></div>
     <div id="bassNote"></div>
-    <div id="chordCard" class="hidden"><div class="cc-head"></div><div class="cc-notes"></div><svg class="kb" viewBox="0 0 280 40" preserveAspectRatio="none"></svg></div>
+    <div id="chordCard" class="hidden"><button id="ccToggle" tabindex="-1"></button><div class="cc-head"></div><div class="cc-notes"></div><svg class="kb" viewBox="0 0 280 40" preserveAspectRatio="none"></svg></div>
     <div id="caption" class="hidden"></div>
 
     <!-- Title -->
@@ -69,7 +69,7 @@
           <p>No game over. The ride <b>grows with you</b>: play well and it gets a little faster or harder, one small step at a time; struggle and it eases off. The dots top right are your last chords. Your level is saved.</p>
           <p>Lanes start out as <b>Roman numerals</b>. Later in each section they become <b>chord names</b> in the current key, and then each new key <b>shuffles</b> them (home stays on the left): read the new order on the HOME chord. A lane that can hold several chords shows only its root. You can also pick one kind above.</p>
           <p><b>Bonuses</b> pop up after a root you got right: fly through <b>sparks</b> (dodge the clams), hop <b>beams</b> on 2 and 4, or take a <b>gem</b>. Your bass holds the root meanwhile, and skipping them costs nothing. Gems change the band for a progression or two: another style (<b>bossa</b>, <b>walking bass</b>, <b>samba</b>, <b>lo-fi</b>), or a dare for extra points (<b>double time</b>, <b>rootless</b>, <b>guide tones only</b>); steer into one to take it, or leave it. Sparks, beams and roots charge the sun; when it's full you're <b>in the pocket</b>: double points for four bars.</p>
-          <p><b>Phone:</b> swipe left/right, or tap a lane; swipe up to hop. <b>Keyboard:</b> ← → (or A D), 1–7 jumps to a degree, Space or ↑ hops, P pauses.</p>
+          <p><b>Phone:</b> swipe left/right, or tap a lane; swipe up to hop. <b>Keyboard:</b> ← → (or A D), 1–7 jumps to a degree, Space or ↑ hops, K folds the piano keyboard away, P pauses.</p>
         </div>
         <label class="vol">Bass volume <input type="range" id="bassVol" min="0" max="150" step="5"> <span class="volVal"></span></label>
         <label class="vol">Piano touch <input type="range" id="touchVol" min="-100" max="100" step="10"> <span class="volVal"></span></label>
