@@ -2,7 +2,7 @@
 // raise it, misses take it down, and the whole place follows: the band
 // (conductor.js, grooves.js), the sun, the city, the lights (arcade.js).
 //
-//   tier 0  the band holds back
+//   tier 0  the drums hold back; the piano doesn't, so the chords get clearer
 //   tier 1  a relaxed two-feel; every ride starts here
 //   tier 2  the bass walks
 //   tier 3  finger snaps, drum fills

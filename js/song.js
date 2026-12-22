@@ -369,7 +369,7 @@ export class Song {
     const ok = hits.filter(h => h.b === call || h.b < end - 0.99).sort((a, b) => a.b - b.b);
     ok.forEach((h, i) => {
       const nb = i + 1 < ok.length ? ok[i + 1].b : end;
-      this.comp.push({ beat: h.b, dur: Math.max(0.3, nb - h.b - 0.05), notes: gate.notes, vel: h.vel * groove.touch, call: h.b === call, bassed: !gate.rootless && !gate.guide });
+      this.comp.push({ beat: h.b, dur: Math.max(0.3, nb - h.b - 0.05), notes: gate.notes, vel: h.vel * groove.touch, bassed: !gate.rootless && !gate.guide });
     });
 
     // Bass (you): the groove's line — in swing half notes on 1 and 3 — never

@@ -74,7 +74,8 @@ The title screen can switch them off.
 ### The place follows you
 
 Energy (`js/energy.js`) rises with roots and bonuses and drops with misses,
-and the band and the city go along: after a few misses the band holds back;
+and the band and the city go along: after a few misses the drums hold back (never the piano: that's when you
+need to hear it);
 you start in a relaxed two-feel; then **the bass walks**; then finger snaps
 and drum fills before new progressions; then crashes and searchlights. At
 full energy you're **in the pocket**: four bars of double points. Changes

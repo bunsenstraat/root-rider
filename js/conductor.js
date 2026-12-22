@@ -96,9 +96,8 @@ export class Conductor {
     while (this.compIdx < song.comp.length && this.at(song.comp[this.compIdx].beat) < horizon) {
       const ev = song.comp[this.compIdx++];
       const spb = song.spbAt(ev.beat);
-      // Holding back: only the chords themselves and the downbeats
-      if (this.tier === 0 && !ev.call && ev.beat % 4) continue;
-      audio.chord(ev.notes, this.at(ev.beat), ev.dur * spb, ev.vel * [0.88, 1, 1, 1.05, 1.1][this.tier], ev.bassed);
+      // Never less piano at low energy: that's when you need to hear it most
+      audio.chord(ev.notes, this.at(ev.beat), ev.dur * spb, ev.vel * [1, 1, 1, 1.05, 1.1][this.tier], ev.bassed);
     }
 
     // Bass — you

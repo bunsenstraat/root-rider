@@ -733,3 +733,23 @@ test('fills stay off the call, and more energy means more going on', async () =>
     assert.ok(f.length && f.every(([, at, l]) => at >= fillBeat && at < fillBeat + 1 && l < 0.4));
   }
 });
+
+test('at the lowest energy the piano plays as much, and as firmly, as at the start', async () => {
+  const { Conductor } = await import('../js/conductor.js');
+  const { audio } = await import('../js/audio.js');
+  const play = tier => {
+    const s = new Song({ startStage: 24, rng: seeded(6) }), c = new Conductor(s, { getDegree: () => 0 }), out = [];
+    const saved = ['chord', 'drum', 'bass', 'bassGhost'].map(k => [k, Object.getOwnPropertyDescriptor(audio, k)]);
+    let now = 0;
+    Object.defineProperty(audio, 'now', { configurable: true, get: () => now });
+    Object.assign(audio, { chord: (n, w, d, v) => out.push([n.join(), +w.toFixed(3), v]), drum() {}, bass: () => ({}), bassGhost() {} });
+    c.energy = { tier };
+    for (; now < 40; now += 0.05) c.tick();
+    delete audio.now;
+    for (const [k, d] of saved) { if (d) Object.defineProperty(audio, k, d); else delete audio[k]; }
+    return out;
+  };
+  const low = play(0);
+  assert.ok(low.length > 20);
+  assert.deepEqual(low, play(1));
+});
