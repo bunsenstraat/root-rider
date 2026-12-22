@@ -538,26 +538,21 @@ const kbKeys = new Map();
 let ccPrev = null; // notes of the chord shown before, for the ghost
 
 const voicingName = g => (g.guide ? '3rd + 7th' : g.rootless ? `rootless ${g.form}` : g.form);
-// The piano keyboard folds away to a button
+// The piano keyboard folds away, with the button next to pause
 function foldKeys(folded) {
   $('chordCard').classList.toggle('folded', folded);
-  $('ccToggle').textContent = folded ? '🎹' : '▾';
-  $('ccToggle').setAttribute('aria-label', folded ? 'Show the piano keyboard' : 'Hide the piano keyboard');
-  $('ccToggle').setAttribute('aria-expanded', String(!folded));
+  $('keysBtn').classList.toggle('off', folded);
+  $('keysBtn').setAttribute('aria-label', folded ? 'Show the piano keyboard' : 'Hide the piano keyboard');
+  $('keysBtn').setAttribute('aria-pressed', String(!folded));
 }
 function toggleKeys() {
   settings.keysFolded = !settings.keysFolded;
   saveSettings();
   foldKeys(settings.keysFolded);
+  $('keysBtn').blur(); // or Space would press it again
 }
 foldKeys(!!settings.keysFolded);
-$('ccToggle').onclick = toggleKeys;
-// Is a tap on it? A little generous, for thumbs
-function onKeysToggle(x, y) {
-  if ($('chordCard').classList.contains('hidden')) return false;
-  const r = $('ccToggle').getBoundingClientRect();
-  return x > r.left - 8 && x < r.right + 8 && y > r.top - 8 && y < r.bottom + 8;
-}
+$('keysBtn').onclick = toggleKeys;
 
 function showChordCard(g, result) {
   const card = $('chordCard');
@@ -695,8 +690,7 @@ $('touch').addEventListener('pointermove', e => {
 });
 $('touch').addEventListener('pointerup', e => {
   if (!ptr || e.pointerId !== ptr.id) return;
-  if (!ptr.moved && state === 'playing' && onKeysToggle(e.clientX, e.clientY)) toggleKeys();
-  else if (!ptr.moved && game && state === 'playing') {
+  if (!ptr.moved && game && state === 'playing') {
     const xs = world.laneScreenXs();
     let best = 0;
     xs.forEach((x, i) => { if (Math.abs(x - e.clientX) < Math.abs(xs[best] - e.clientX)) best = i; });
