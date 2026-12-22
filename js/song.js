@@ -12,20 +12,22 @@
 // Each key starts with a free "home" chord: the tonic, with the bass on it
 // whatever lane you're in, so you know where I is before the band moves.
 
-import { PROGRESSIONS, MINOR_PROGS, planPositions, pc, chordSymbol, romanFor, secondaryOf, keyName, colourChord, laneName, COLOUR_QUALITY } from './theory.js';
+import { PROGRESSIONS, MINOR_PROGS, planPositions, pc, chordSymbol, romanFor, secondaryOf, keyName, colourChord, laneName, laneRoot, laneChordName, COLOUR_QUALITY } from './theory.js';
 import { STAGES } from './stages.js';
 
 // Generator state that a rewind restores (the level itself is not: that's
 // what the caller is changing)
 const SNAP_FIELDS = ['stageGates', 'stagePhrases', 'key', 'phrasesInKey', 'nextGate', 'prevVoicing', 'lastProg',
-  'open', 'forceKeyChange', 'firstPhrase', 'repeatLeft', 'scriptIdx'];
+  'open', 'forceKeyChange', 'firstPhrase', 'repeatLeft', 'scriptIdx', 'laneOrder', 'lastColours'];
 
 export class Song {
   // script: optional fixed phrases to play first (the tutorial); each is
   // { prog, home, key, mode | modes[], captions[], end }
   // rootless: hard mode — the piano leaves out the left-hand root, so it's
   // only implied (you supply it)
-  constructor({ startStage = 0, rng = Math.random, stages = STAGES, script = null, rootless = false } = {}) {
+  constructor({ startStage = 0, rng = Math.random, stages = STAGES, script = null, rootless = false, labelMode = null } = {}) {
+    this.labelMode = labelMode; // the player's choice; null follows the ladder
+    this.laneOrder = null;      // this key's lanes, left to right
     this.rng = rng;
     this.rootless = rootless;
     this.script = script;
@@ -82,12 +84,45 @@ export class Song {
   setLevel(i) {
     i = Math.max(0, Math.min(this.stages.length - 1, i));
     if (i === this.stageIdx) return;
-    const lanesNow = this.open ? this.open.lanes : this.stages[this.stageIdx].lanes;
-    const lanesChange = this.stages[i].lanes.join() !== lanesNow.join();
+    const now = this.open ? this.open.road : this.roadOf(this.stages[this.stageIdx]);
+    const lanesChange = this.roadOf(this.stages[i]) !== now;
     this.stageIdx = i;
     this.stageGates = 0;
     this.stagePhrases = 0;
     if (lanesChange) { this.forceKeyChange = true; this.repeatLeft = 0; }
+  }
+
+  // What the lanes say at a rung, and what the road is made of (a change of
+  // either starts a new key, so there's a HOME chord to read it on)
+  labelsAt(st) { return this.script ? 'numerals' : this.labelMode || st.labelMode || 'numerals'; }
+  roadOf(st) { return `${st.lanes.join()}|${this.labelsAt(st)}`; }
+
+  // Deal the lanes for a new key: always an order you haven't just seen.
+  // Home (I) stays first on the left, a fixed point to steer from.
+  dealLanes(st) {
+    if (this.labelsAt(st) !== 'shuffled') return st.lanes;
+    const seen = [(this.laneOrder || st.lanes).join()];
+    // Nor the usual order, if there are others left (three lanes with home
+    // fixed have only two orders: those just take turns)
+    if (st.lanes.length > 3) seen.push(st.lanes.join());
+    if (st.lanes.length < 3) return st.lanes;
+    let order;
+    do {
+      order = st.lanes.slice();
+      for (let i = order.length - 1; i > 1; i--) {
+        const j = 1 + Math.floor(this.rng() * i);
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+    } while (seen.includes(order.join()));
+    return order;
+  }
+
+  // Every chord a lane can host at this rung, for its name
+  laneQualities(st, lane) {
+    if (COLOUR_QUALITY[lane]) return [COLOUR_QUALITY[lane]];
+    const found = new Set();
+    for (const p of st.progs) for (const [deg, q] of PROGRESSIONS[p]) if (deg === lane) found.add(q);
+    return [...found];
   }
 
   // Throw away the phrases that haven't started yet, so a level change is
@@ -199,6 +234,13 @@ export class Song {
     const voicings = planPositions(chordList, this.prevVoicing);
     this.prevVoicing = { v: voicings[voicings.length - 1], chord: chordList[chordList.length - 1] };
 
+    if (keyChange || !this.laneOrder) this.laneOrder = this.dealLanes(st);
+    const lanes = this.laneOrder;
+    const labelMode = this.labelsAt(st);
+    const laneNumerals = lanes.map(d => (st.labels && st.labels[d]) || laneName(d));
+    const laneLabels = labelMode === 'numerals' ? laneNumerals
+      : lanes.map(d => laneChordName(this.key, laneRoot(d), this.laneQualities(st, d), minor));
+
     const L = st.barsPerChord * 4;
     const phrase = {
       name: progName, key: this.key, minor, keyName: keyName(this.key, minor), gates: [], snap,
@@ -224,8 +266,8 @@ export class Song {
         numeral: romanFor(c.deg, c.q),
         func: secondaryOf(c.deg, c.q, minor),   // e.g. V/ii for A7 in C
         symbol: chordSymbol(this.key, c.deg, c.q, minor),
-        laneLabels: st.lanes.map(d => (st.labels && st.labels[d]) || laneName(d)),
-        lanes: st.lanes,
+        lanes, laneLabels, laneNumerals, labelMode,
+        road: this.roadOf(st),
         stage: this.stageIdx,
         stageStart: newStage && i === 0,
         keyStart: keyChange && i === 0,

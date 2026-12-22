@@ -20,6 +20,9 @@
 //   bpm          tempo
 //   rootInComp   the piano's left hand plays the root (A/B/C positions are
 //                root + three upper voices)
+//   labelMode    what the lanes say: numerals (default), 'names' (the chords
+//                in this key) or 'shuffled' (chord names, and every new key
+//                deals the lanes in a new order, home always first)
 //   grace        seconds after the downbeat a late fix still counts (0.2)
 //   colours      the tonic is sometimes I6 and the dominant V7sus4, each
 //                with its own lane next to I and V (lane keys 12 and 19)
@@ -73,6 +76,16 @@ const ONE_BAR = { barsPerChord: 1, lead: 2 };     // a chord per bar, 2 beats' w
 const PUSHED = { barsPerChord: 1, lead: 1 };      // one beat's warning
 const ANTICIPATED = { barsPerChord: 1, lead: 1 / 3 };
 
+// The end of a section: the same chords, but you have to know what they're
+// called in this key. First chord names in the usual order, then shuffled,
+// starting over with a whole bar to listen (and to find the lane).
+const NAMES = { labelMode: 'names' }, SHUFFLED = { labelMode: 'shuffled' };
+const byName = (section, lanes, progs, extra = {}, top = [80, 88]) => {
+  add(section, lanes, progs, ONE_BAR, [84, 92], { ...extra, ...NAMES });
+  add(section, lanes, progs, CALL_BAR, [80], { ...extra, ...SHUFFLED, repeats: 1 });
+  add(section, lanes, progs, ONE_BAR, top, { ...extra, ...SHUFFLED });
+};
+
 add('Home Lights', [0, 5, 7], S1, CALL_BAR, [76, 82, 88]);
 // Colour lanes from here: I6 beside I, Vsus beside V
 const HL = [0, 12, 2, 5, 7, 19], TF = [0, 12, 2, 5, 7, 19, 9], NS = [0, 12, 2, 4, 5, 7, 19, 9];
@@ -81,24 +94,32 @@ add('Home Lights', HL, S1b, ONE_BAR, [80, 86, 92, 98]);
 add('Two-Five Junction', TF, S2, CALL_BAR, [80, 86, 92, 98, 104]);
 add('Two-Five Junction', TF, S2, TWO_BAR_HALF, [88, 94, 100]);
 add('Two-Five Junction', TF, S2, ONE_BAR, [84, 90, 96, 102]);
+add('Two-Five Junction', TF, S2, ONE_BAR, [84, 92], NAMES);
 add('Night Shift', NS, S3, ONE_BAR, [90, 96, 102], { repeats: 2 });
 add('Night Shift', NS, S3, PUSHED, [92, 98, 104, 110], { repeats: 2 });
+byName('Night Shift', NS, S3, { repeats: 2 });
 add('Minor Avenue', [0, 2, 5, 7], M1, CALL_BAR, [80, 88, 96], { labels: MINOR_LABELS });
 add('Minor Avenue', [0, 2, 3, 5, 7, 8, 10], M2, CALL_BAR, [84, 92], { labels: MINOR_LABELS });
 add('Minor Avenue', [0, 2, 3, 5, 7, 8, 10], M2, ONE_BAR, [86, 94, 102], { labels: MINOR_LABELS, repeats: 2 });
 add('Minor Avenue', [0, 2, 3, 5, 7, 8, 10], M2, PUSHED, [92, 100], { labels: MINOR_LABELS, repeats: 2 });
+byName('Minor Avenue', [0, 2, 3, 5, 7, 8, 10], M2, { labels: MINOR_LABELS, repeats: 2 });
 add('Side Streets', [0, 2, 5, 7, 8, 9, 10], B1, CALL_BAR, [84, 92, 100], { labels: BORROWED_LABELS });
 add('Side Streets', [0, 2, 5, 7, 8, 9, 10], B1, ONE_BAR, [88, 96, 104], { labels: BORROWED_LABELS, repeats: 2 });
 add('Side Streets', [0, 2, 5, 7, 8, 9, 10], B1, PUSHED, [94, 102], { labels: BORROWED_LABELS, repeats: 2 });
+byName('Side Streets', [0, 2, 5, 7, 8, 9, 10], B1, { labels: BORROWED_LABELS, repeats: 2 });
 add('Detour Drive', [0, 2, 4, 5, 7, 9], D1, CALL_BAR, [84, 92, 100]);
 add('Detour Drive', [0, 2, 4, 5, 7, 9, 11], D2, CALL_BAR, [88], { labels: { 11: 'viiø' } });
 add('Detour Drive', [0, 2, 4, 5, 7, 9, 11], D2, ONE_BAR, [88, 96, 104], { labels: { 11: 'viiø' }, repeats: 2 });
 add('Detour Drive', [0, 2, 4, 5, 7, 9, 11], D2, PUSHED, [96, 104], { labels: { 11: 'viiø' }, repeats: 2 });
+byName('Detour Drive', [0, 2, 4, 5, 7, 9, 11], D2, { labels: { 11: 'viiø' }, repeats: 2 });
 add('Tritone Tunnel', [0, 1, 2, 7, 9], T1, CALL_BAR, [84, 92]);
 add('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, CALL_BAR, [88]);
 add('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, ONE_BAR, [88, 96, 104], { repeats: 2 });
 add('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, PUSHED, [96, 104], { repeats: 2 });
+byName('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, { repeats: 2 }, [80, 88, 96]);
 add('Ahead of the Band', NS, S3, ANTICIPATED, [96, 102, 108, 114, 120, 128, 136, 144], { repeats: 2, grace: 0.32 });
+byName('Ahead of the Band', NS, S3, { repeats: 2 }, [80, 88, 96]);
+add('Ahead of the Band', NS, S3, PUSHED, [92, 100, 108], { repeats: 2, ...SHUFFLED });
 
 export const LEVELS = rungs;
 export const STAGES = LEVELS; // older name, used by the song generator
@@ -112,6 +133,12 @@ export function describeStep(from, to) {
   if (!a) return `${b.section} · ${b.bpm} bpm`;
   if (a.section !== b.section) {
     return up ? `${b.section}: ${SECTIONS[b.section]} Tempo back to ${b.bpm}.` : `Back to ${b.section} for a bit · ${b.bpm} bpm`;
+  }
+  const la = a.labelMode || 'numerals', lb = b.labelMode || 'numerals';
+  if (la !== lb) {
+    if (lb === 'shuffled') return `Every new key now shuffles the lanes around home. Read them on the HOME chord — a whole bar to listen, ${b.bpm} bpm.`;
+    if (lb === 'names') return up ? `The lanes now show chord names instead of numerals — tempo eased back to ${b.bpm}.` : `Chord names in their usual order again · ${b.bpm} bpm`;
+    return `Back to Roman numerals for a bit · ${b.bpm} bpm`;
   }
   if (a.lanes.join() !== b.lanes.join()) {
     const label = d => (b.labels && b.labels[d]) || laneName(d);

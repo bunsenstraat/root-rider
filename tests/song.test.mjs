@@ -143,6 +143,7 @@ test('the ladder: small steps, one thing at a time', () => {
     const a = LEVELS[i - 1], b = LEVELS[i];
     const changed = ['barsPerChord', 'lead', 'section'].filter(k => a[k] !== b[k]);
     if (a.lanes.join() !== b.lanes.join()) changed.push('lanes');
+    if (a.labelMode !== b.labelMode) changed.push('labelMode');
     if (!changed.length) assert.ok(b.bpm > a.bpm && b.bpm - a.bpm <= 8, `rung ${i}: tempo step ${a.bpm}→${b.bpm}`);
     else assert.ok(b.bpm <= a.bpm, `rung ${i}: harder structure comes with the tempo eased back (${a.bpm}→${b.bpm})`);
     assert.ok(describeStep(i - 1, i).length > 5 && describeStep(i, i - 1).length > 5);
@@ -183,7 +184,7 @@ test('the coach: up on ≥90 %, hold in between, back on a bad run', async () =>
   const { Game } = await import('../js/game.js');
   const song = new Song({ startStage: 5, rng: seeded(4) });
   const events = [];
-  const game = new Game({ song, conductor: { heardBeat: () => 0, onLaneChange() {} }, adaptive: true, practice: true, onEvent: (t, d) => events.push([t, d]) });
+  const game = new Game({ song, conductor: { heardBeat: () => 0, onLaneChange() {} }, adaptive: true, onEvent: (t, d) => events.push([t, d]) });
   const at = stage => ({ stage, deg: 0 });
   const feed = (stage, results) => results.forEach(r => game.coach(at(stage), r));
 
@@ -321,4 +322,58 @@ test('colours: I6 and V7sus4 get their own lanes beside I and V, from Home Light
     const k2 = v[1].upper.findIndex(n => pc(n) === pc(ch[1].pc + 10));
     assert.ok([-1, -2].includes(v[2].upper[k2] - v[1].upper[k2]), `key ${key}: sus ♭7 resolves down`);
   }
+});
+
+test('chord names: one per lane, and never the answer', () => {
+  for (const labelMode of ['names', 'shuffled']) for (let r = 0; r < LEVELS.length; r += 3) {
+    const s = new Song({ startStage: r, rng: seeded(300 + r), labelMode });
+    s.ensure(400);
+    const byKey = new Map();
+    for (const g of s.gates) {
+      assert.equal(new Set(g.laneLabels).size, g.lanes.length, `rung ${r}: labels differ: ${g.laneLabels}`);
+      // a lane keeps one label for as long as the key lasts, whatever is played
+      assert.equal(g.lanes[0], 0, 'home is always first');
+      const id = `${g.key}|${g.minor}`;
+      const map = JSON.stringify(g.lanes.map((l, i) => [l, g.laneLabels[i]]).sort((a, b) => a[0] - b[0]));
+      if (!byKey.has(id)) byKey.set(id, map);
+      assert.equal(byKey.get(id), map, `rung ${r}: labels don't follow the chord`);
+      // and it names the chord's root (now and then enharmonically: B-6 on
+      // the C♭ lane of G♭, whose IV is C♭△7)
+      if (!g.free) {
+        const at = n => { const m = n.match(/^([A-G])([♭♯]?)/); return pc('C D EF G A B'.indexOf(m[1]) + (m[2] === '♭' ? -1 : m[2] ? 1 : 0)); };
+        const label = g.laneLabels[g.lanes.indexOf(g.lane)];
+        assert.equal(at(label), at(g.symbol), `${g.symbol} on ${label}`);
+      }
+    }
+  }
+  const m = new Song({ startStage: LEVELS.findIndex(l => l.section === 'Minor Avenue'), rng: () => 0, labelMode: 'names' });
+  m.ensure(20);
+  assert.deepEqual(m.gates[0].laneLabels, ['C-6', 'Dø', 'F-7', 'G7alt']); // C minor
+});
+
+test('shuffled lanes: a new order with every key, and only then', () => {
+  const start = LEVELS.findIndex(l => l.labelMode === 'shuffled');
+  const s = new Song({ startStage: start, rng: seeded(12) });
+  s.ensure(1500);
+  let deals = 0;
+  for (let i = 0; i < s.gates.length; i++) {
+    const g = s.gates[i], prev = s.gates[i - 1];
+    assert.deepEqual([...g.lanes].sort((a, b) => a - b), [...LEVELS[start].lanes].sort((a, b) => a - b), 'same lanes, other order');
+    if (g.keyStart) {
+      deals++;
+      assert.ok(g.free, 'a HOME chord to read it on');
+      assert.equal(g.lanes[0], 0, 'home stays on the left');
+      assert.notEqual(g.lanes.join(), LEVELS[start].lanes.join());
+      if (prev) assert.notEqual(g.lanes.join(), prev.lanes.join());
+    } else assert.equal(g.lanes.join(), prev.lanes.join());
+  }
+  assert.ok(deals > 3);
+  // Stepping onto the first shuffled rung, or off it, starts a new key too
+  const t = new Song({ startStage: start - 1, rng: seeded(5) });
+  t.ensure(60); t.setLevel(start); t.ensure(160); t.setLevel(start - 1); t.ensure(300);
+  for (let i = 1; i < t.gates.length; i++) if (t.gates[i].road !== t.gates[i - 1].road) assert.ok(t.gates[i].keyStart);
+  // Tempo steps inside the shuffled rungs keep the order until the next key
+  const u = new Song({ startStage: start + 1, rng: seeded(6) });
+  u.ensure(30); u.setLevel(start + 2); u.ensure(60);
+  for (let i = 1; i < u.gates.length; i++) if (!u.gates[i].keyStart) assert.equal(u.gates[i].lanes, u.gates[i - 1].lanes);
 });

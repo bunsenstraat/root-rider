@@ -327,7 +327,11 @@ export class World {
       x.roundRect ? x.roundRect(8, 8, w - 16, h - 16, 28) : x.rect(8, 8, w - 16, h - 16);
       x.fill();
     }
-    x.font = `800 ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+    const font = px => `800 ${px}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+    x.font = font(size);
+    // Long chord names shrink to fit their lane
+    const fit = (w - 44) / x.measureText(text).width;
+    if (fit < 1) x.font = font(Math.floor(size * fit));
     x.textAlign = 'center';
     x.textBaseline = 'middle';
     x.shadowColor = 'rgba(160,140,255,0.9)';
@@ -384,7 +388,7 @@ export class World {
     return g;
   }
 
-  assignGate(v, gate, opacityOf) {
+  assignGate(v, gate) {
     const u = v.userData;
     u.gate = gate;
     u.flash = 0;
@@ -404,12 +408,18 @@ export class World {
       const lm = u.labels[i].material;
       if (gate.free) {
         const home = deg === 0;
-        lm.map = this.texture(home ? 'HOME' : '·', { color: home ? '#ffe9a8' : '#776d99', size: home ? 64 : 84 });
-        lm.opacity = home ? 1 : 0.35;
+        if (gate.labelMode === 'names' || gate.labelMode === 'shuffled') {
+          // Time to read the new key's lanes: all of them, home in gold
+          lm.map = this.texture(gate.laneLabels[i], { color: home ? '#ffd27a' : '#ffffff' });
+          lm.opacity = 1;
+        } else {
+          lm.map = this.texture(home ? 'HOME' : '·', { color: home ? '#ffe9a8' : '#776d99', size: home ? 64 : 84 });
+          lm.opacity = home ? 1 : 0.35;
+        }
         if (home) { t.material.color.set(0xffd27a); t.material.opacity = 0.35; }
       } else {
         lm.map = this.texture(gate.laneLabels ? gate.laneLabels[i] : laneName(deg));
-        lm.opacity = opacityOf(deg);
+        lm.opacity = 1;
       }
       lm.needsUpdate = true;
       u.labels[i].userData.baseOpacity = lm.opacity;
@@ -483,7 +493,7 @@ export class World {
     });
   }
 
-  update(dt, { beat, gates, lanes, deg, opacityOf }) {
+  update(dt, { beat, gates, lanes, deg }) {
     this.beat = beat;
     this.lanes = lanes;
     const n = lanes.length;
@@ -563,13 +573,13 @@ export class World {
     const glow = 0.55 + this.pulse * 0.7;
     this.pillarMat.color.copy(this.color).multiplyScalar(glow);
 
-    this.updateGates(dt, beat, gates, opacityOf);
+    this.updateGates(dt, beat, gates);
     this.updateParticles(dt);
     this.updateRings(dt);
     this.renderer.render(this.scene, this.camera);
   }
 
-  updateGates(dt, beat, gates, opacityOf) {
+  updateGates(dt, beat, gates) {
     // A different chart (title ride → game): drop every gate on the road
     if (gates !== this.gatesSrc) {
       for (const v of this.gateVisuals) { v.visible = false; this.gatePool.push(v); }
@@ -588,7 +598,7 @@ export class World {
       if (g.beat < beat - 3) break;
       if (g.beat > beat + AHEAD || shown.has(g)) continue;
       const v = this.gatePool.pop() || this.makeGateVisual();
-      this.assignGate(v, g, opacityOf);
+      this.assignGate(v, g);
       this.gateVisuals.push(v);
     }
     for (const v of this.gateVisuals) {

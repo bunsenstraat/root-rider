@@ -1,4 +1,4 @@
-// Root Rider — gameplay: where you are, judging, score, mastery.
+// Root Rider — gameplay: where you are, judging, score, the coach.
 //
 // Your lane is a scale degree. At each gate (a downbeat) the lane you were
 // in when you *heard* that downbeat is judged against the chord's root.
@@ -17,33 +17,16 @@ const GRACE_SEC = 0.2;
 // row step up straight away.
 const WINDOW = 8, FAST = 6, FAST_SLOW = 4, UP = 0.9, DOWN = 0.65;
 
-// ── MASTERY (label fading) ──
-// Each degree earns mastery as you hit it; its lane label fades out as it
-// grows, and comes back when you start missing it. Stored across sessions.
-const MASTERY_KEY = 'rootrider_mastery';
-export const mastery = {
-  m: (() => { try { return JSON.parse(localStorage.getItem(MASTERY_KEY)) || {}; } catch (e) { return {}; } })(),
-  get(deg) { return this.m[deg] || 0; },
-  hit(deg, amt) { this.m[deg] = Math.min(30, this.get(deg) + amt); },
-  miss(deg) { this.m[deg] = Math.max(0, this.get(deg) - 4); },
-  // 1 = label fully visible; fades from 6 to 16 mastery
-  opacity(deg) { return Math.max(0, Math.min(1, 1 - (this.get(deg) - 6) / 10)); },
-  save() { try { localStorage.setItem(MASTERY_KEY, JSON.stringify(this.m)); } catch (e) {} },
-  reset() { this.m = {}; this.save(); },
-};
-
 export class Game {
-  // practice: no mastery recorded (the tutorial)
   // adaptive: the coach moves you up and down the ladder
   // scoreMult: hard mode pays more
-  constructor({ song, conductor, bot = null, practice = false, adaptive = false, scoreMult = 1, onEvent = () => {} }) {
+  constructor({ song, conductor, bot = null, adaptive = false, scoreMult = 1, onEvent = () => {} }) {
     this.song = song;
     this.adaptive = adaptive;
     this.target = song.stageIdx; // the rung the coach has asked for
     this.peak = song.stageIdx;   // highest rung reached this ride
     this.form = [];              // credit per chord in the current window
     this.scoreMult = scoreMult;
-    this.practice = practice;
     this.locked = false; // the tutorial is driving
     this.conductor = conductor;
     this.bot = bot; // null | 'perfect' | 'sloppy' | 'wrong' | 'react'
@@ -183,7 +166,6 @@ export class Game {
     let points = 0;
     if (result === 'miss') {
       this.combo = 0;
-      if (!this.practice) mastery.miss(g.lane);
       const k = g.lane + '>' + got;
       s.confusions[k] = (s.confusions[k] || 0) + 1;
     } else {
@@ -191,7 +173,6 @@ export class Game {
       this.score += points;
       this.combo++;
       this.bestCombo = Math.max(this.bestCombo, this.combo);
-      if (!this.practice) mastery.hit(g.lane, result === 'late' ? 0.5 : 1);
     }
     this.onEvent('judge', { gate: g, result, got, points });
     if (this.adaptive) this.coach(g, result);
@@ -229,7 +210,6 @@ export class Game {
   // The player ends the ride
   end() {
     this.over = true;
-    if (!this.practice) mastery.save();
   }
 
   // Test driver: steers to the right lane shortly before each gate

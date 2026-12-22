@@ -3,7 +3,7 @@
 import { audio } from './audio.js';
 import { Song } from './song.js';
 import { Conductor } from './conductor.js';
-import { Game, mastery } from './game.js';
+import { Game } from './game.js';
 import { World } from './scene.js';
 import { LEVELS, SECTIONS, describeStep } from './stages.js';
 import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions, spellChordNote, spellDegree, keyName, laneName, laneRoot } from './theory.js';
@@ -31,11 +31,12 @@ if (settings.unlocked !== undefined) {
 }
 // Ladder v2 added three sections before Ahead of the Band (old rungs 29+):
 // move a saved level up there along with them
-if ((settings.ladder || 1) < 4) {
+if ((settings.ladder || 1) < 5) {
   // Saved levels follow the ladder as sections go in:
   // v2: three sections before Ahead of the Band (old rung 29)
   // v3: Detour Drive (9 rungs) before the Tritone Tunnel (rung 47)
   // v4: Home Lights got a rung (ii joins), so everything from rung 6 moves 1
+  // v5: chord-name and shuffled rungs at the end of the sections
   const shift = (from, by) => {
     if (settings.level >= from) settings.level += by;
     if (settings.peakLevel >= from) settings.peakLevel += by;
@@ -44,7 +45,10 @@ if ((settings.ladder || 1) < 4) {
   if (v < 2) shift(28, 26);
   if (v < 3) shift(46, 9);
   if (v < 4) shift(5, 1);
-  settings.ladder = 4;
+  const plain = LEVELS.map((l, i) => i).filter(i => !LEVELS[i].labelMode);
+  settings.level = plain[settings.level] ?? 0;
+  settings.peakLevel = plain[settings.peakLevel] ?? settings.level;
+  settings.ladder = 5;
   saveSettings();
 }
 // Test hook: ?level=12 (or the old ?stage=) starts on that rung, no warm-up
@@ -182,6 +186,10 @@ $('sf2RemoveBtn').onclick = async () => {
 $('rootlessToggle').checked = !!settings.rootless;
 $('rootlessToggle').onchange = () => { settings.rootless = $('rootlessToggle').checked; saveSettings(); };
 
+// What the lanes say: follow the ladder, or always the same
+$('labelMode').value = settings.labelMode || '';
+$('labelMode').onchange = () => { settings.labelMode = $('labelMode').value; saveSettings(); };
+
 $('howBtn').onclick = () => $('how').classList.toggle('hidden');
 // First time: Ride starts the guided first ride
 $('playBtn').onclick = () => (settings.tutorialDone ? startRide(startLevel()) : startTutorial());
@@ -257,9 +265,9 @@ async function startRide(stageIdx, { tutorial: tut = false, picked: pick = false
   tutChords = script.reduce((n, p) => n + PROGRESSIONS[p.prog].length, 0);
   song = tutorial
     ? new Song({ stages: [TUTORIAL_STAGE], script })
-    : new Song({ startStage: stageIdx, rootless: !!settings.rootless });
+    : new Song({ startStage: stageIdx, rootless: !!settings.rootless, labelMode: settings.labelMode || null });
   conductor = new Conductor(song, { getDegree: () => game.deg, calib: settings.calib });
-  game = new Game({ song, conductor, bot: BOT, practice: tutorial, adaptive: !tutorial && forcedLevel === null || params.has('adaptive'), scoreMult: !tutorial && settings.rootless ? 1.5 : 1, onEvent });
+  game = new Game({ song, conductor, bot: BOT, adaptive: !tutorial && forcedLevel === null || params.has('adaptive'), scoreMult: !tutorial && settings.rootless ? 1.5 : 1, onEvent });
   song.ensure(16);
   shownKey = null;
   ccPrev = null;
@@ -276,7 +284,7 @@ async function startRide(stageIdx, { tutorial: tut = false, picked: pick = false
     const L = LEVELS[stageIdx];
     showBanner(`LEVEL ${stageIdx + 1}`, stageIdx < settings.level && !picked
       ? `Warming up — ${L.section}, ${L.bpm} bpm. The ride climbs as you play well.`
-      : `${L.section} — ${SECTIONS[L.section]} The ride moves you up and down as you play.`);
+      : `${L.section} — ${SECTIONS[L.section]}`);
   }
   $('hint').classList.add('hidden');
   if (!tutorial && (stageIdx === 0 || !settings.rides)) {
@@ -332,11 +340,14 @@ function onEvent(type, data) {
       // miss, what you played instead.
       const name = `${g.func || g.numeral} · ${g.symbol} <span class="pos">${song.rootless ? 'rootless ' : ''}${g.form}</span>`;
       const colour = { ahead: '#ffd27a', hit: '#6bffb0', late: '#c8ff6b', miss: '#ff3b5c' }[data.result];
-      const gotName = g.laneLabels[g.lanes.indexOf(data.got)] || laneName(data.got) || '—';
+      const at = g.lanes.indexOf(data.got);
+      const gotName = (g.laneNumerals[at] || laneName(data.got)) + (g.labelMode === 'numerals' ? '' : ` · ${g.laneLabels[at]}`);
       popJudge(name, colour, data.result === 'miss' ? `you played ${gotName}` : '');
       if (game.stats.hit + game.stats.late + game.stats.miss >= 3) $('hint').classList.add('hidden');
     }
     updateHud();
+  } else if (type === 'key') {
+    if (data.gate.labelMode === 'shuffled') showSign(`<b>${keyName(data.gate.key, data.gate.minor)}</b> — new order, read the lanes`);
   } else if (type === 'stage') {
     // A new rung has arrived (the band is playing it now)
     if (tutorial) return;
@@ -409,7 +420,7 @@ function showBassNote(b) {
   const kind = b.gate.free ? 'home' : b.deg === b.gate.lane ? 'root' : early ? 'hold' : 'wrong';
   world.bassPulse(kind);
   const el = $('bassNote');
-  const lab = b.gate.laneLabels ? b.gate.laneLabels[b.gate.lanes.indexOf(b.deg)] : null;
+  const lab = b.gate.laneNumerals[b.gate.lanes.indexOf(b.deg)];
   el.innerHTML = `your bass: <b>${spellDegree(b.gate.key, laneRoot(b.deg), b.gate.minor, b.deg === b.gate.lane ? b.gate.quality : null)}</b> <span>${lab || laneName(b.deg)}</span>`;
   el.className = '';
   void el.offsetWidth; // restart the fade
@@ -482,13 +493,20 @@ function showChordCard(g, result) {
 }
 
 function popJudge(text, color, sub) {
+  // They share the sky: a fresh banner goes first (the chord card still
+  // names the chord), an older one makes room
+  if (performance.now() - bannerAt < 2000) return;
+  $('banner').classList.remove('show');
   const el = $('judge');
   el.style.color = color;
   el.innerHTML = sub ? `${text}<small>${sub}</small>` : text;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
 
+let bannerAt = -Infinity;
 function showBanner(big, sub) {
+  bannerAt = performance.now();
+  $('judge').classList.remove('show');
   const el = $('banner');
   el.innerHTML = `<div class="big">${big}</div><div class="sub">${sub}</div>`;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
@@ -676,7 +694,7 @@ function frame(now) {
     if (cur && cur.key !== shownKey) { shownKey = cur.key; world.setKey(cur.key); }
   }
 
-  world.update(dt, { beat, gates, lanes, deg, opacityOf: d => mastery.opacity(d) });
+  world.update(dt, { beat, gates, lanes, deg });
   if (state === 'playing') updateHudLive();
   requestAnimationFrame(frame);
 }

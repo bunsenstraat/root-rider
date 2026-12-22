@@ -29,8 +29,13 @@ stakes, nothing saved to your mastery.
   from the bike and the corner readout shows it (`your bass: D ii`):
   green on the root, red off it, gold on a HOME chord, lilac while you're
   still holding the old root under a chord that's just been called.
-- **Labels fade** as you master each degree (stored per degree across
-  sessions) and come back when you start missing it.
+- **What the lanes say** grows with you: Roman numerals first (function),
+  then the chord names in the current key (`D-7`, `G7alt`…), then chord
+  names **shuffled**: every new key deals the lanes in a new order around
+  home, which stays on the left; you read it on the HOME chord. A lane shows a full chord name only if that's
+  the one chord it can host in the section; otherwise just what its chords
+  have in common (`D` for D-7 or D7), so a label never gives the answer
+  away. The title screen can fix one kind of label for the whole ladder.
 - **Colour, not words.** After each gate the chord you just heard appears up
   in the sky (`ii · D-7 [C]`), coloured by how you did: green on the root,
   gold ahead, lime late, red missed (then it adds what you played). On a
@@ -49,7 +54,7 @@ stakes, nothing saved to your mastery.
 No game over, no shields. It's practice, not a reflex test: ride as long
 as you like and end the ride from the pause menu to see your results.
 
-Difficulty is a ladder of **72 small rungs** (`js/stages.js`), each changing
+Difficulty is a ladder of **109 small rungs** (`js/stages.js`), each changing
 one thing. Within a section the tempo climbs first, ~6 bpm at a time;
 only then does the warning get shorter or the harmony move faster, and
 when it does the tempo drops back down, the way you'd practise a hard
@@ -66,14 +71,17 @@ passage slower.
 | Tritone Tunnel | I ♭II ii V vi, then + ♭III iii IV | ♭II7 for V7 (ii-♭II7-I, I-vi-ii-♭II7), then iii-♭III7-ii-♭II7-I and I-♭III7-ii-♭II7 |
 | Ahead of the Band | I ii iii IV V vi | the piano anticipates by a swung eighth, like a real comper (96→144) |
 
+From Two-Five Junction on, sections end with **chord-name** rungs, and from
+Night Shift on with **shuffled** ones, starting over with a whole bar to
+listen.
+
 **Colours get their own lanes:** from Home Lights' ii step on (and in
 Two-Five Junction, Night Shift and Ahead of the Band), the tonic is
 sometimes **I6** and the dominant **V7sus4**, each with a lane right next
 to I and V: `I · I6 · ii · IV · V · Vsus`. Your bass note is the same
 either way, but only the lane of the colour you heard counts, so you
 learn to tell Imaj7 from I6 (which has the notes of vi7) and V7 from
-V7sus4 (which sounds like IV over V). Each colour lane has its own label
-fading. (ii's 7th holds into the sus4; the sus chord's ♭7 falls into I.)
+V7sus4 (which sounds like IV over V). (ii's 7th holds into the sus4; the sus chord's ♭7 falls into I.)
 
 **The coach** (`js/game.js`) watches your last chords at the current rung
 (the dots in the top right; a root counts 1, LATE ½, a miss 0):
@@ -182,7 +190,7 @@ npm test
   Judging and visuals follow the *heard* time (`getOutputTimestamp`), so
   output latency doesn't count against you.
 - `js/game.js` — lanes, judging (with a ~200 ms grace for late fixes), score,
-  per-degree mastery.
+  the coach.
 - `js/scene.js` — Three.js. The world is laid out in beats (z = −beat × 7),
   so bar lines are bars and faster tempos really do rush at you. Road and
   ground are one shader-drawn plane.

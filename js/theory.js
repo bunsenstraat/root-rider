@@ -111,6 +111,20 @@ export function colourChord(degree, quality, rng) {
   return quality;
 }
 
+// The chord name on a lane. `qualities` are all the chords the lane can host
+// in this section: the full name only when there is just one. With several, a
+// name that followed the chord being played would give the answer away, so it
+// says no more than they have in common (D- for D-7/D-6, else just D).
+const LANE_SUFFIX = { m7: '-7', '7': '7', Maj7: '△', m7b5: 'ø', '7alt': '7alt', m6: '-6', '6': '6', '7sus4': '7sus' };
+export function laneChordName(key, degree, qualities, minor = false) {
+  // Several chords: the root as the key spells it
+  const root = spellDegree(key, degree, minor, qualities.length === 1 ? qualities[0] : null);
+  if (qualities.length === 1) return root + LANE_SUFFIX[qualities[0]];
+  if (qualities.length && qualities.every(q => ['m7', 'm6'].includes(q))) return root + '-';
+  if (qualities.length && qualities.every(q => ['7', '7alt'].includes(q))) return root + '7';
+  return root;
+}
+
 // What a dominant chord on a degree other than V does, in a major key:
 // VI7 is V/ii, II7 is V/V, III7 is V/vi, I7 is V/IV, VII7 is V/iii.
 const SECONDARY_TARGET = { 0: 'IV', 2: 'V', 4: 'vi', 9: 'ii', 11: 'iii' };

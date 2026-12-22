@@ -7,7 +7,7 @@
 //   2. guided  your turn; the right lane glows before the gate
 //   3. late    the glow only comes at the last moment: listen first
 //   4. solo    no glow
-// No shields are lost and nothing is saved to your mastery.
+// Nothing is at stake and nothing is saved.
 
 export const TUTORIAL_STAGE = {
   name: 'Tutorial', blurb: '',

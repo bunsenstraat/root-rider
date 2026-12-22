@@ -48,6 +48,12 @@
         <button id="playBtn" class="primary">Ride</button>
         <p id="levelLine" class="small"></p>
         <div class="jump"><span class="small">Jump to a section:</span><div id="sectionPick"></div></div>
+        <label class="vol">Lane labels <select id="labelMode">
+          <option value="">Follow the ladder</option>
+          <option value="numerals">Roman numerals</option>
+          <option value="names">Chord names</option>
+          <option value="shuffled">Chord names, shuffled</option>
+        </select></label>
         <label class="hard"><input type="checkbox" id="rootlessToggle"> <b>Rootless piano</b> (hard): the root is only implied, never played. Points ×1.5.</label>
         <div class="row">
           <button id="tutBtn">First ride</button>
@@ -58,7 +64,7 @@
           <p>A trio plays: drums and a piano. No bass — that's you. Every glowing <b>gate</b> sits on a downbeat. Be in the lane of the chord's <b>root</b> when it lands, and your bass note locks in with the band. Wrong lane, and you'll hear it.</p>
           <p>Lanes are scale degrees: <b>I</b> is home. Each new key starts with a free <b>HOME</b> chord so you can hear where I is. The shimmering stretch before a gate is when the piano plays the next chord — listen there.</p>
           <p>No game over. The ride <b>grows with you</b>: play well and it gets a little faster or harder, one small step at a time; struggle and it eases off. The dots top right are your last chords. Your level is saved.</p>
-          <p>Lane labels fade out as you master each degree, and come back if you start missing it.</p>
+          <p>Lanes start out as <b>Roman numerals</b>. Later in each section they become <b>chord names</b> in the current key, and then each new key <b>shuffles</b> them (home stays on the left): read the new order on the HOME chord. A lane that can hold several chords shows only its root. You can also pick one kind above.</p>
           <p><b>Phone:</b> swipe left/right, or tap a lane. <b>Keyboard:</b> ← → (or A D), 1–7 jumps to a degree, P pauses.</p>
         </div>
         <label class="vol">Bass volume <input type="range" id="bassVol" min="0" max="150" step="5"> <span class="volVal"></span></label>
@@ -109,7 +115,7 @@
         <h2>You're the bass 🎸</h2>
         <p id="tutScore" class="tag"></p>
         <p class="tag">Listen to the piano's chord, steer to its root, and your note locks in with the band. Green ring: root. Red ring: clash.</p>
-        <p class="small">From here the glow is gone, the labels fade as you learn each lane, and the ride gets faster and harder step by step as you play well — and eases off when you struggle.</p>
+        <p class="small">From here the glow is gone, and the ride gets faster and harder step by step as you play well — and eases off when you struggle.</p>
         <div class="row">
           <button id="tutRideBtn" class="primary">Start riding</button>
           <button id="tutAgainBtn">Again</button>
