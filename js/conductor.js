@@ -6,7 +6,7 @@
 // you're in, because the bass is you.
 
 import { audio } from './audio.js';
-import { bassMidi } from './theory.js';
+import { bassMidi, laneRoot } from './theory.js';
 
 // Everything, the bass included, is handed to the audio clock this far
 // ahead. A busy phone can wake the timer late; with a short lookahead that
@@ -99,7 +99,7 @@ export class Conductor {
   }
 
   playBass(ev, deg, when) {
-    const midi = bassMidi(ev.gate.key, deg);
+    const midi = bassMidi(ev.gate.key, laneRoot(deg));
     const dur = ev.dur * this.song.spbAt(ev.beat);
     const voice = audio.bass(midi, when, dur, ev.first ? 0.95 : 0.8);
     this.liveBass = { voice, ev, midi, at: when, deg };
@@ -113,9 +113,11 @@ export class Conductor {
   onLaneChange(deg) {
     const lb = this.liveBass;
     if (!lb || lb.ev.gate.free || lb.deg === deg) return;
+    // A colour lane of the same root (I ↔ I6): the bass note doesn't change
+    if (laneRoot(lb.deg) === laneRoot(deg)) { lb.deg = deg; return; }
     const now = audio.now;
     const total = lb.ev.dur * this.song.spbAt(lb.ev.beat);
-    const midi = bassMidi(lb.ev.gate.key, deg);
+    const midi = bassMidi(lb.ev.gate.key, laneRoot(deg));
     const level = lb.ev.first ? 0.95 : 0.8;
     if (lb.at > now + 0.003) {
       lb.voice.cancel();

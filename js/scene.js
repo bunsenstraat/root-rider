@@ -6,7 +6,7 @@
 // rush at you.
 
 import * as THREE from '../vendor/three.module.min.js';
-import { NUMERALS } from './theory.js';
+import { NUMERALS, laneName } from './theory.js';
 
 const D = 7;          // world units per beat
 const W = 2.4;        // lane width
@@ -408,7 +408,7 @@ export class World {
         lm.opacity = home ? 1 : 0.35;
         if (home) { t.material.color.set(0xffd27a); t.material.opacity = 0.35; }
       } else {
-        lm.map = this.texture(gate.laneLabels ? gate.laneLabels[i] : NUMERALS[deg]);
+        lm.map = this.texture(gate.laneLabels ? gate.laneLabels[i] : laneName(deg));
         lm.opacity = opacityOf(deg);
       }
       lm.needsUpdate = true;
@@ -440,7 +440,7 @@ export class World {
     }
     if (!v) return;
     const u = v.userData;
-    const i = gate.lanes.indexOf(gate.deg);
+    const i = gate.lanes.indexOf(gate.lane);
     const tile = u.tiles[i];
     const label = u.labels[i];
     u.flash = 1;
@@ -610,7 +610,7 @@ export class World {
   updateGuide(u, beat) {
     const g = u.gate;
     if (g.tut !== 'guided' && g.tut !== 'late') return;
-    const i = g.lanes.indexOf(g.deg);
+    const i = g.lanes.indexOf(g.lane);
     const tile = u.tiles[i];
     if (g.result) { u.arrow.visible = false; return; }
     const from = g.tut === 'guided' ? g.call - 1 : g.beat - 1.5;

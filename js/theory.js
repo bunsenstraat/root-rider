@@ -13,6 +13,14 @@ export const keyName = (key, minor = false) => (minor ? `${MINOR_KEY_NAMES[pc(ke
 // Case follows the diatonic chord on that degree in a major key.
 export const NUMERALS = ['I', '♭II', 'ii', '♭III', 'iii', 'IV', '♯IV', 'V', '♭VI', 'vi', '♭VII', 'vii'];
 
+// Lane keys: a root degree (0–11), or a colour lane — the same root in
+// another colour, so you learn to tell them apart: 12 = I6 (next to I),
+// 19 = V7sus4 (next to V). The bass a lane plays is its root: key mod 12.
+export const COLOUR_LANES = { 12: 'I6', 19: 'Vsus' };
+export const COLOUR_QUALITY = { 12: '6', 19: '7sus4' };
+export const laneRoot = lane => lane % 12;
+export const laneName = lane => COLOUR_LANES[lane] || NUMERALS[lane];
+
 // The major scale, for the 1–7 keyboard shortcuts.
 export const SCALE_DEGREES = [0, 2, 4, 5, 7, 9, 11];
 

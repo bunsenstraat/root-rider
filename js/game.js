@@ -84,7 +84,7 @@ export class Game {
   // With chromatic lanes a number can mean two (2 = ii or ♭II): the first
   // press takes the one in the key's scale, pressing again toggles.
   jumpToScaleDegree(n) {
-    const options = [[0], [1, 2], [3, 4], [5, 6], [7], [8, 9], [10, 11]][n - 1];
+    const options = [[0, 12], [1, 2], [3, 4], [5, 6], [7, 19], [8, 9], [10, 11]][n - 1];
     if (!options) return;
     const here = options.filter(d => this.lanes.includes(d));
     if (!here.length) return;
@@ -120,7 +120,7 @@ export class Game {
     this.locked = !!(next && (next.tut === 'auto' || next.tut === 'wrong'));
     if (next && next.tut === 'auto' && !next.tutDone && pb >= (next.free ? next.beat - 2 : next.call + 1.2)) {
       next.tutDone = true;
-      this.setDegree(next.deg, false);
+      this.setDegree(next.lane, false);
     }
 
     if (this.bot) this.botSteer(pb);
@@ -149,8 +149,8 @@ export class Game {
 
       const atGate = this.laneAt(g.beat);
       let result = null;
-      if (atGate === g.deg) result = this.wasAhead(g) ? 'ahead' : 'hit';
-      else if (this.deg === g.deg && pb <= g.beat + graceBeats) result = 'late';
+      if (atGate === g.lane) result = this.wasAhead(g) ? 'ahead' : 'hit';
+      else if (this.deg === g.lane && pb <= g.beat + graceBeats) result = 'late';
       else if (pb > g.beat + graceBeats) result = 'miss';
       if (!result) break; // still inside the grace window
 
@@ -169,29 +169,29 @@ export class Game {
   // previous chord's root (no parking in a lane and waiting).
   wasAhead(g) {
     const prev = this.song.gates[g.idx - 1];
-    if (!prev || prev.deg === g.deg) return false;
-    if (this.laneAt(prev.beat + 0.01) !== prev.deg) return false;
-    return this.laneAt(g.call - 0.02) === g.deg;
+    if (!prev || prev.lane === g.lane) return false;
+    if (this.laneAt(prev.beat + 0.01) !== prev.lane) return false;
+    return this.laneAt(g.call - 0.02) === g.lane;
   }
 
   record(g, result, got) {
     const s = this.stats;
-    const d = s.byDeg[g.deg] || (s.byDeg[g.deg] = { hit: 0, late: 0, miss: 0 });
+    const d = s.byDeg[g.lane] || (s.byDeg[g.lane] = { hit: 0, late: 0, miss: 0 });
     d[result === 'ahead' ? 'hit' : result]++;
     s[result]++;
     if (result === 'ahead') s.hit++;
     let points = 0;
     if (result === 'miss') {
       this.combo = 0;
-      if (!this.practice) mastery.miss(g.deg);
-      const k = g.deg + '>' + got;
+      if (!this.practice) mastery.miss(g.lane);
+      const k = g.lane + '>' + got;
       s.confusions[k] = (s.confusions[k] || 0) + 1;
     } else {
       points = Math.round({ ahead: 150, hit: 100, late: 50 }[result] * this.mult * this.scoreMult);
       this.score += points;
       this.combo++;
       this.bestCombo = Math.max(this.bestCombo, this.combo);
-      if (!this.practice) mastery.hit(g.deg, result === 'late' ? 0.5 : 1);
+      if (!this.practice) mastery.hit(g.lane, result === 'late' ? 0.5 : 1);
     }
     this.onEvent('judge', { gate: g, result, got, points });
     if (this.adaptive) this.coach(g, result);
@@ -240,17 +240,17 @@ export class Game {
     // 'react': a good ear with no foresight: moves 350 ms after the call
     if (this.bot === 'react') {
       const reactBeats = 0.35 / this.song.spbAt(g.call);
-      if (pb >= g.call + reactBeats && !g.botDone) { g.botDone = true; this.setDegree(g.deg, false); }
+      if (pb >= g.call + reactBeats && !g.botDone) { g.botDone = true; this.setDegree(g.lane, false); }
       return;
     }
     if (g.beat <= pb) return;
-    if (pb >= g.beat - 0.6 && this.deg !== g.deg && !g.botDone) {
+    if (pb >= g.beat - 0.6 && this.deg !== g.lane && !g.botDone) {
       g.botDone = true;
       if (this.bot === 'wrong' || (this.bot === 'sloppy' && Math.random() < 0.3)) {
-        const wrong = this.lanes.filter(d => d !== g.deg);
+        const wrong = this.lanes.filter(d => d !== g.lane);
         this.setDegree(wrong[Math.floor(Math.random() * wrong.length)], false);
       } else {
-        this.setDegree(g.deg, false);
+        this.setDegree(g.lane, false);
       }
     }
   }

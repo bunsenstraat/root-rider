@@ -57,8 +57,8 @@ passage slower.
 
 | Section | Lanes | Rungs |
 |---------|-------|-------|
-| Home Lights | I IV V, then + ii | I-IV-V (76→88), then ii joins for ii-V-I, I-ii-V-I, I-IV-ii-V alongside (80→92, then a chord per bar 80→98) |
-| Two-Five Junction | I ii IV V vi | vi joins: turnarounds and friends. Whole bar's warning (80→104), two beats' (88→100), a chord per bar (84→102) |
+| Home Lights | I IV V, then + ii, I6, Vsus | I-IV-V (76→88), then ii joins for ii-V-I, I-ii-V-I, I-IV-ii-V alongside (80→92, then a chord per bar 80→98) |
+| Two-Five Junction | + vi | vi joins: turnarounds and friends. Whole bar's warning (80→104), two beats' (88→100), a chord per bar (84→102) |
 | Night Shift | + iii | progressions play twice; a chord per bar (90→102), then one beat's warning (92→110) |
 | Minor Avenue | i iiø iv V, then + ♭III ♭VI ♭VII | minor keys (HOME is i-6, V is altered): minor ii-V-i, i-iv-V-i, then i-♭VI-iiø-V, i-♭VII-♭VI-V… |
 | Side Streets | I ii IV·iv V ♭VI vi ♭VII | borrowed chords in major: minor plagal (I-iv-I), backdoor ii-V (iv-♭VII-I), I-♭VI-♭VII-I, iiø-V7alt-I… |
@@ -66,11 +66,14 @@ passage slower.
 | Tritone Tunnel | I ♭II ii V vi, then + ♭III iii IV | ♭II7 for V7 (ii-♭II7-I, I-vi-ii-♭II7), then iii-♭III7-ii-♭II7-I and I-♭III7-ii-♭II7 |
 | Ahead of the Band | I ii iii IV V vi | the piano anticipates by a swung eighth, like a real comper (96→144) |
 
-**Colours:** from Home Lights' ii step on, in major keys the tonic is
-sometimes **I6** instead of Imaj7 and the dominant **V7sus4** instead of
-V7. Same roots, same lanes, but C6 has the notes of Am7 and G7sus4 sounds
-like F over G, so your ear has to find the real root. (ii's 7th holds
-into the sus4; the sus chord's ♭7 falls into I.)
+**Colours get their own lanes:** from Home Lights' ii step on (and in
+Two-Five Junction, Night Shift and Ahead of the Band), the tonic is
+sometimes **I6** and the dominant **V7sus4**, each with a lane right next
+to I and V: `I · I6 · ii · IV · V · Vsus`. Your bass note is the same
+either way, but only the lane of the colour you heard counts, so you
+learn to tell Imaj7 from I6 (which has the notes of vi7) and V7 from
+V7sus4 (which sounds like IV over V). Each colour lane has its own label
+fading. (ii's 7th holds into the sus4; the sus chord's ♭7 falls into I.)
 
 **The coach** (`js/game.js`) watches your last chords at the current rung
 (the dots in the top right; a root counts 1, LATE ½, a miss 0):
@@ -119,8 +122,9 @@ only *reacts* fares on each rung: fine up to Night Shift; to stay in
 ### Controls
 
 - **Phone:** swipe left/right (one lane per swipe step), or tap a lane.
-- **Keyboard:** ← → or A D; 1–7 jumps straight to that scale step (with
-  chromatic lanes, press again to toggle, e.g. 2 = ii ↔ ♭II); P / Esc pauses.
+- **Keyboard:** ← → or A D; 1–7 jumps straight to that scale step (press
+  again to toggle neighbours: 1 = I ↔ I6, 5 = V ↔ Vsus, 2 = ii ↔ ♭II);
+  P / Esc pauses.
 - **Calibrate** (title screen) once per device/headphones: tap along to clicks.
   It measures how late you actually hear audio (Bluetooth!) and shifts the
   judging and the visuals to match.

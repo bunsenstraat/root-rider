@@ -21,7 +21,8 @@
 //   rootInComp   the piano's left hand plays the root (A/B/C positions are
 //                root + three upper voices)
 //   grace        seconds after the downbeat a late fix still counts (0.2)
-//   colours      the tonic is sometimes I6 and the dominant V7sus4
+//   colours      the tonic is sometimes I6 and the dominant V7sus4, each
+//                with its own lane next to I and V (lane keys 12 and 19)
 //   repeats      times each progression is played (a chorus to learn, then
 //                one to ride ahead of). The first chord of a new
 //                progression is always called at least two beats early.
@@ -44,7 +45,7 @@ const MINOR_LABELS = { 0: 'i', 2: 'iiø', 3: '♭III', 5: 'iv', 7: 'V', 8: '♭V
 const BORROWED_LABELS = { 5: 'IV·iv' };
 
 export const SECTIONS = {
-  'Home Lights': 'Home (I), away (IV), tension (V) — then ii joins for the ii-V-I. I is sometimes I6 and V sometimes V7sus4: same roots, other colours.',
+  'Home Lights': 'Home (I), away (IV), tension (V) — then ii joins for the ii-V-I, and I6 and Vsus get lanes next to I and V: same bass, another colour.',
   'Two-Five Junction': 'vi joins the road: turnarounds and friends.',
   'Night Shift': 'iii joins too, and progressions now play twice — the second time, ride ahead of them.',
   'Minor Avenue': 'Minor keys: i, iiø, iv and an altered V — then ♭III, ♭VI and ♭VII.',
@@ -54,13 +55,15 @@ export const SECTIONS = {
   'Ahead of the Band': 'The piano anticipates by a swung eighth, like a real comper. Know the changes.',
 };
 
+import { laneName } from './theory.js';
+
 const rungs = [];
 const add = (section, lanes, progs, shape, bpms, extra = {}) => {
   for (const bpm of bpms) {
     rungs.push({
       section, lanes, progs, bpm, ...shape,
       // colours (I6, V7sus4) everywhere after the first Home Lights rungs
-      rootInComp: true, ramp: 0, gates: null, keyEvery: 2, colours: section !== 'Home Lights', ...extra,
+      rootInComp: true, ramp: 0, gates: null, keyEvery: 2, colours: lanes.includes(12), ...extra,
     });
   }
 };
@@ -71,13 +74,15 @@ const PUSHED = { barsPerChord: 1, lead: 1 };      // one beat's warning
 const ANTICIPATED = { barsPerChord: 1, lead: 1 / 3 };
 
 add('Home Lights', [0, 5, 7], S1, CALL_BAR, [76, 82, 88]);
-add('Home Lights', [0, 2, 5, 7], S1b, CALL_BAR, [80, 86, 92], { colours: true });
-add('Home Lights', [0, 2, 5, 7], S1b, ONE_BAR, [80, 86, 92, 98], { colours: true });
-add('Two-Five Junction', [0, 2, 5, 7, 9], S2, CALL_BAR, [80, 86, 92, 98, 104]);
-add('Two-Five Junction', [0, 2, 5, 7, 9], S2, TWO_BAR_HALF, [88, 94, 100]);
-add('Two-Five Junction', [0, 2, 5, 7, 9], S2, ONE_BAR, [84, 90, 96, 102]);
-add('Night Shift', [0, 2, 4, 5, 7, 9], S3, ONE_BAR, [90, 96, 102], { repeats: 2 });
-add('Night Shift', [0, 2, 4, 5, 7, 9], S3, PUSHED, [92, 98, 104, 110], { repeats: 2 });
+// Colour lanes from here: I6 beside I, Vsus beside V
+const HL = [0, 12, 2, 5, 7, 19], TF = [0, 12, 2, 5, 7, 19, 9], NS = [0, 12, 2, 4, 5, 7, 19, 9];
+add('Home Lights', HL, S1b, CALL_BAR, [80, 86, 92]);
+add('Home Lights', HL, S1b, ONE_BAR, [80, 86, 92, 98]);
+add('Two-Five Junction', TF, S2, CALL_BAR, [80, 86, 92, 98, 104]);
+add('Two-Five Junction', TF, S2, TWO_BAR_HALF, [88, 94, 100]);
+add('Two-Five Junction', TF, S2, ONE_BAR, [84, 90, 96, 102]);
+add('Night Shift', NS, S3, ONE_BAR, [90, 96, 102], { repeats: 2 });
+add('Night Shift', NS, S3, PUSHED, [92, 98, 104, 110], { repeats: 2 });
 add('Minor Avenue', [0, 2, 5, 7], M1, CALL_BAR, [80, 88, 96], { labels: MINOR_LABELS });
 add('Minor Avenue', [0, 2, 3, 5, 7, 8, 10], M2, CALL_BAR, [84, 92], { labels: MINOR_LABELS });
 add('Minor Avenue', [0, 2, 3, 5, 7, 8, 10], M2, ONE_BAR, [86, 94, 102], { labels: MINOR_LABELS, repeats: 2 });
@@ -93,7 +98,7 @@ add('Tritone Tunnel', [0, 1, 2, 7, 9], T1, CALL_BAR, [84, 92]);
 add('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, CALL_BAR, [88]);
 add('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, ONE_BAR, [88, 96, 104], { repeats: 2 });
 add('Tritone Tunnel', [0, 1, 2, 3, 4, 5, 7, 9], T2, PUSHED, [96, 104], { repeats: 2 });
-add('Ahead of the Band', [0, 2, 4, 5, 7, 9], S3, ANTICIPATED, [96, 102, 108, 114, 120, 128, 136, 144], { repeats: 2, grace: 0.32 });
+add('Ahead of the Band', NS, S3, ANTICIPATED, [96, 102, 108, 114, 120, 128, 136, 144], { repeats: 2, grace: 0.32 });
 
 export const LEVELS = rungs;
 export const STAGES = LEVELS; // older name, used by the song generator
@@ -109,7 +114,7 @@ export function describeStep(from, to) {
     return up ? `${b.section}: ${SECTIONS[b.section]} Tempo back to ${b.bpm}.` : `Back to ${b.section} for a bit · ${b.bpm} bpm`;
   }
   if (a.lanes.join() !== b.lanes.join()) {
-    const label = d => (b.labels && b.labels[d]) || ['I', '♭II', 'ii', '♭III', 'iii', 'IV', '♯IV', 'V', '♭VI', 'vi', '♭VII', 'vii'][d];
+    const label = d => (b.labels && b.labels[d]) || laneName(d);
     const added = b.lanes.filter(d => !a.lanes.includes(d)).map(label);
     return up ? `New lanes: ${added.join(', ')} — more progressions. Tempo ${b.bpm}.` : `Fewer lanes for a bit · ${b.bpm} bpm`;
   }

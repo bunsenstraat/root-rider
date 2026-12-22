@@ -6,7 +6,7 @@ import { Conductor } from './conductor.js';
 import { Game, mastery } from './game.js';
 import { World } from './scene.js';
 import { LEVELS, SECTIONS, describeStep } from './stages.js';
-import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions, spellChordNote, spellDegree, keyName } from './theory.js';
+import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions, spellChordNote, spellDegree, keyName, laneName, laneRoot } from './theory.js';
 import { TUTORIAL_STAGE, tutorialScript } from './tutorial.js';
 import { sf2Active, sf2Voice, sf2Install, sf2Uninstall, sf2Store, sf2Load, sf2Forget, sf2SelectPreset, sf2Info, SF2_PRESET_STORAGE_KEY } from './soundfont.js';
 
@@ -332,7 +332,8 @@ function onEvent(type, data) {
       // miss, what you played instead.
       const name = `${g.func || g.numeral} · ${g.symbol} <span class="pos">${song.rootless ? 'rootless ' : ''}${g.form}</span>`;
       const colour = { ahead: '#ffd27a', hit: '#6bffb0', late: '#c8ff6b', miss: '#ff3b5c' }[data.result];
-      popJudge(name, colour, data.result === 'miss' ? `you played ${NUMERALS[data.got] || '—'}` : '');
+      const gotName = g.laneLabels[g.lanes.indexOf(data.got)] || laneName(data.got) || '—';
+      popJudge(name, colour, data.result === 'miss' ? `you played ${gotName}` : '');
       if (game.stats.hit + game.stats.late + game.stats.miss >= 3) $('hint').classList.add('hidden');
     }
     updateHud();
@@ -405,11 +406,11 @@ function showBassNote(b) {
   // Before the gate the chord has only just been called: holding the old
   // root there is fine (neutral), not wrong
   const early = b.beat < b.gate.beat - 0.01;
-  const kind = b.gate.free ? 'home' : b.deg === b.gate.deg ? 'root' : early ? 'hold' : 'wrong';
+  const kind = b.gate.free ? 'home' : b.deg === b.gate.lane ? 'root' : early ? 'hold' : 'wrong';
   world.bassPulse(kind);
   const el = $('bassNote');
   const lab = b.gate.laneLabels ? b.gate.laneLabels[b.gate.lanes.indexOf(b.deg)] : null;
-  el.innerHTML = `your bass: <b>${spellDegree(b.gate.key, b.deg, b.gate.minor, b.deg === b.gate.deg ? b.gate.quality : null)}</b> <span>${lab || NUMERALS[b.deg]}</span>`;
+  el.innerHTML = `your bass: <b>${spellDegree(b.gate.key, laneRoot(b.deg), b.gate.minor, b.deg === b.gate.lane ? b.gate.quality : null)}</b> <span>${lab || laneName(b.deg)}</span>`;
   el.className = '';
   void el.offsetWidth; // restart the fade
   el.className = 'show ' + kind;
@@ -530,14 +531,14 @@ function showResults() {
     const r = s.byDeg[d];
     const n = r.hit + r.late + r.miss;
     const pct = n ? Math.round(((r.hit + r.late * 0.5) / n) * 100) : 0;
-    html += `<div class="degRow"><span class="n">${NUMERALS[d]}</span><span class="bar"><i style="width:${pct}%"></i></span><span class="p">${r.hit + r.late}/${n}</span></div>`;
+    html += `<div class="degRow"><span class="n">${laneName(d)}</span><span class="bar"><i style="width:${pct}%"></i></span><span class="p">${r.hit + r.late}/${n}</span></div>`;
   }
   const conf = Object.entries(s.confusions).sort((a, b) => b[1] - a[1]).slice(0, 3);
   if (conf.length) {
     html += '<h3 style="margin-top:10px">Mix-ups</h3>';
     for (const [k, c] of conf) {
       const [want, got] = k.split('>').map(Number);
-      html += `<div>Chord on <b>${NUMERALS[want]}</b>, you played <b>${NUMERALS[got]}</b>${c > 1 ? ` (${c}×)` : ''}</div>`;
+      html += `<div>Chord on <b>${laneName(want)}</b>, you played <b>${laneName(got)}</b>${c > 1 ? ` (${c}×)` : ''}</div>`;
     }
   }
   $('resEars').innerHTML = html;
@@ -668,7 +669,7 @@ function frame(now) {
     beat = attractBeat;
     gates = attract.gates;
     const next = gates.find(g => g.beat > beat && !g.free);
-    if (next && next.beat - beat < 0.6) attractDeg = next.deg;
+    if (next && next.beat - beat < 0.6) attractDeg = next.lane;
     const cur = gates.find(g => g.beat >= beat - 0.5);
     lanes = cur ? cur.lanes : LEVELS[0].lanes;
     deg = attractDeg;

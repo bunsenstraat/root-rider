@@ -18,7 +18,7 @@ test('gates sit on downbeats, in order, with calls before them', () => {
       assert.equal(g.beat % 4, 0, `gate on a downbeat (stage ${st}, beat ${g.beat})`);
       assert.ok(g.call <= g.beat);
       if (g.end !== null) assert.ok(g.end > g.beat, 'bass gets some time');
-      assert.ok(g.lanes.includes(g.deg), 'root is a lane');
+      assert.ok(g.lanes.includes(g.lane), 'its lane is on the road');
       prev = g.beat;
     }
     assert.ok(s.gates[0].free && s.gates[0].deg === 0, 'starts at home');
@@ -161,7 +161,7 @@ test('changing level mid-ride: up and down, tempo follows, chords never swallowe
   s.ensure(beat + 60);
   for (const g of s.gates) {
     if (g.end !== null) assert.ok(g.end - g.beat >= 2 - 1e-9, `chord at ${g.beat} keeps two beats (end ${g.end})`);
-    assert.ok(g.lanes.includes(g.deg));
+    assert.ok(g.lanes.includes(g.lane));
   }
   for (let i = 1; i < s.gates.length; i++) assert.ok(s.gates[i].beat > s.gates[i - 1].beat);
   for (let i = 1; i < s.gates.length; i++) {
@@ -256,7 +256,7 @@ test('new sections: minor keys, borrowed chords, tritone subs', () => {
       const s = new Song({ startStage: r, rng: seeded(90 + r) });
       s.ensure(200);
       for (const g of s.gates) {
-        assert.ok(g.lanes.includes(g.deg), `${section} rung ${r}: ${g.numeral} has a lane`);
+        assert.ok(g.lanes.includes(g.lane), `${section} rung ${r}: ${g.numeral} has a lane`);
         assert.ok(check(g), `${section}: ${g.symbol}`);
         assert.equal(g.laneLabels.length, g.lanes.length);
       }
@@ -292,10 +292,11 @@ test('secondary dominants: named by function, before the tritone subs', async ()
   assert.ok(s.gates.some(g => g.func === 'V/ii' && g.symbol === chordSymbol(g.key, 9, '7')), 'a V/ii shows up');
 });
 
-test('colours: I6 and V7sus4 share the lanes of I and V, from Home Lights\' ii step on', () => {
+test('colours: I6 and V7sus4 get their own lanes beside I and V, from Home Lights\' ii step on', () => {
   const firstColour = LEVELS.findIndex(l => l.colours);
   assert.equal(LEVELS[firstColour].section, 'Home Lights');
   assert.ok(LEVELS[firstColour].lanes.includes(2), 'ii is on the road when the colours start');
+  assert.deepEqual(LEVELS[firstColour].lanes, [0, 12, 2, 5, 7, 19], 'I6 beside I, Vsus beside V');
   for (let r = 0; r < firstColour; r++) {
     const s = new Song({ startStage: r, rng: seeded(30 + r) });
     s.ensure(200);
@@ -305,7 +306,8 @@ test('colours: I6 and V7sus4 share the lanes of I and V, from Home Lights\' ii s
   s.ensure(1200);
   const six = s.gates.filter(g => g.quality === '6'), sus = s.gates.filter(g => g.quality === '7sus4');
   assert.ok(six.length > 3 && sus.length > 3, `colours show up (${six.length} I6, ${sus.length} Vsus)`);
-  assert.ok(six.every(g => g.deg === 0 && g.numeral === 'I6') && sus.every(g => g.deg === 7 && g.numeral === 'Vsus'));
+  assert.ok(six.every(g => g.deg === 0 && g.lane === 12 && g.numeral === 'I6') && sus.every(g => g.deg === 7 && g.lane === 19 && g.numeral === 'Vsus'));
+  assert.ok(s.gates.filter(g => g.quality === 'Maj7' && g.deg === 0).every(g => g.lane === 0), 'plain I keeps its own lane');
   // minor keys keep their own chords
   const m = new Song({ startStage: LEVELS.findIndex(l => l.section === 'Minor Avenue'), rng: seeded(9) });
   m.ensure(400);
