@@ -7,6 +7,7 @@ import { Game } from './game.js';
 import { Extras } from './extras.js';
 import { World } from './scene.js';
 import { LEVELS, SECTIONS, describeStep, fromV4, fromV5, fromV6 } from './stages.js';
+import { Progress, partNames, partOf } from './progress.js';
 import { NUMERALS, KEY_NAMES, PROGRESSIONS, pc, planPositions, spellChordNote, spellDegree, keyName, laneName, laneRoot, TELLTALE, hasTwin, romanFor } from './theory.js';
 import { TUTORIAL_STAGE, tutorialScript } from './tutorial.js';
 import { sf2Active, sf2Voice, sf2Install, sf2Uninstall, sf2Store, sf2Load, sf2Forget, sf2SelectPreset, sf2Info, sf2Layers, SF2_PRESET_STORAGE_KEY } from './soundfont.js';
@@ -54,10 +55,18 @@ if ((settings.ladder || 1) < 7) {
   settings.ladder = 7;
   saveSettings();
 }
-// Test hook: ?level=12 (or the old ?stage=) starts on that rung, no warm-up
+// Then every section got its own save game (progress.js)
+if (!settings.progress) {
+  settings.progress = Progress.from(clampLevel(settings.level || 0), clampLevel(settings.peakLevel || 0));
+  delete settings.level;
+  delete settings.peakLevel;
+  saveSettings();
+}
+const progress = new Progress(settings.progress);
+// Test hook: ?level=12 (or the old ?stage=) starts on that rung
 const forcedLevel = params.has('level') || params.has('stage') ? clampLevel((parseInt(params.get('level') || params.get('stage')) || 1) - 1) : null;
-// Where a ride starts: a couple of rungs below where you left off, to warm up
-const startLevel = () => (forcedLevel !== null ? forcedLevel : clampLevel(settings.level - 2));
+// Where a ride starts: where you left off
+const startLevel = () => (forcedLevel !== null ? forcedLevel : progress.resume);
 
 // ── STATE ──
 const world = new World($('view'));
@@ -67,7 +76,7 @@ let shownKey = null;
 let tutorial = false;   // this ride is the guided first ride
 let captionIdx = -1;
 let tutChords = 0;      // chords to play in the tutorial (progress bar)
-let picked = false;     // this ride was started from the section picker
+let choosing = null;    // the section on the title screen you're choosing a start for
 
 // The title screen rides along to a silent chart
 const attract = new Song({ startStage: LEVELS.findIndex(l => l.lanes.length === 5) });
@@ -80,13 +89,13 @@ const hideScreens = () => document.querySelectorAll('.screen').forEach(s => s.cl
 
 // ── TITLE ──
 function renderTitle() {
-  const lv = settings.level;
-  $('levelLine').innerHTML = lv || settings.peakLevel
-    ? `Your level: <b>${lv + 1}</b> of ${LEVELS.length} · ${LEVELS[lv].section} · ${LEVELS[lv].bpm} bpm`
-      + (settings.peakLevel > lv ? ` (best ${settings.peakLevel + 1})` : '')
+  const lv = progress.resume, part = progress.part(partOf(lv));
+  $('levelLine').innerHTML = part.started
+    ? `<b>${LEVELS[lv].section}</b>, levels ${part.first + 1}–${part.last + 1} · ${LEVELS[lv].bpm} bpm`
     : `${LEVELS.length} levels. The ride moves you up and down them as you play.`;
+  choosing = null;
   renderSectionPicker();
-  $('playBtn').textContent = lv > 2 ? `Ride · level ${startLevel() + 1}` : 'Ride';
+  $('playBtn').textContent = part.started ? `Ride · level ${startLevel() + 1}` : 'Ride';
   $('bestLine').textContent = settings.best ? `Best score: ${settings.best.toLocaleString()}` : '';
 }
 renderTitle();
@@ -198,22 +207,40 @@ $('howBtn').onclick = () => $('how').classList.toggle('hidden');
 // First time: Ride starts the guided first ride
 $('playBtn').onclick = () => (settings.tutorialDone ? startRide(startLevel()) : startTutorial());
 // ── SECTION PICKER ──
-// Try any section, coach on. A jump only ever raises your saved level (if
-// you hold a higher one there): your normal ride continues where you are.
+// Every section has its own save game (progress.js). Tap one you've been in
+// to pick it up again, or to start over.
 function renderSectionPicker() {
   const el = $('sectionPick');
   el.innerHTML = '';
-  const seen = new Set();
-  LEVELS.forEach((L, i) => {
-    if (seen.has(L.section)) return;
-    seen.add(L.section);
-    const b = document.createElement('button');
-    b.className = 'small-btn' + (LEVELS[settings.level].section === L.section ? ' here' : '');
-    b.innerHTML = `${L.section} <span>${i + 1}</span>`;
-    b.title = SECTIONS[L.section];
-    b.onclick = () => (settings.tutorialDone ? startRide(i, { picked: true }) : startTutorial());
+  const here = partOf(progress.resume);
+  for (const name of partNames) {
+    const p = progress.part(name), b = document.createElement('button');
+    b.className = 'small-btn' + (choosing ? (choosing === name ? ' here' : '') : here === name ? ' here' : '');
+    b.style.setProperty('--done', `${p.done ? 100 : (p.reached - p.first) / (p.last - p.first) * 100}%`);
+    b.innerHTML = `${name} <span>${p.done ? '✓' : p.at + 1}</span>`;
+    b.title = SECTIONS[name];
+    b.onclick = () => {
+      if (!settings.tutorialDone) return startTutorial();
+      if (p.reached === p.first) return startRide(p.first); // nothing to pick up yet
+      choosing = choosing === name ? null : name;
+      renderSectionPicker();
+    };
     el.appendChild(b);
-  });
+  }
+  const box = $('sectionStart');
+  box.classList.toggle('hidden', !choosing);
+  box.innerHTML = '';
+  if (!choosing) return;
+  const { first, at, reached } = progress.part(choosing);
+  const option = (text, level) => {
+    const b = document.createElement('button');
+    b.innerHTML = `${text} <span>level ${level + 1}</span>`;
+    b.onclick = () => startRide(level);
+    box.appendChild(b);
+  };
+  if (at > first) option('Pick up where I left off', at);
+  if (reached > at) option('The furthest I got', reached);
+  option('From the start', first);
 }
 $('tutBtn').onclick = () => startTutorial();
 $('skipBtn').onclick = () => { finishTutorial(); startRide(0); };
@@ -251,8 +278,8 @@ function finishTutorial() {
   if (conductor) conductor.stop();
 }
 
-async function startRide(stageIdx, { tutorial: tut = false, picked: pick = false } = {}) {
-  picked = pick;
+async function startRide(stageIdx, { tutorial: tut = false } = {}) {
+  progress.start();
   if (conductor) conductor.stop();
   tutorial = tut;
   captionIdx = -1;
@@ -292,8 +319,8 @@ async function startRide(stageIdx, { tutorial: tut = false, picked: pick = false
   setStageHud(stageIdx);
   if (!tutorial) {
     const L = LEVELS[stageIdx];
-    showBanner(`LEVEL ${stageIdx + 1}`, stageIdx < settings.level && !picked
-      ? `Warming up — ${L.section}, ${L.bpm} bpm. The ride climbs as you play well.`
+    showBanner(`LEVEL ${stageIdx + 1}`, stageIdx > progress.part(L.section).first
+      ? `${L.section}, ${L.bpm} bpm. The ride climbs as you play well.`
       : `${L.section} — ${SECTIONS[L.section]}`);
   }
   $('hint').classList.add('hidden');
@@ -312,14 +339,7 @@ async function startRide(stageIdx, { tutorial: tut = false, picked: pick = false
 function endRide() {
   if (conductor) conductor.stop();
   if (game) game.end();
-  if (game && !tutorial && forcedLevel === null && !picked) saveLevel(game.stage);
   state = 'over';
-}
-
-function saveLevel(i) {
-  settings.level = i;
-  settings.peakLevel = Math.max(settings.peakLevel || 0, i);
-  saveSettings();
 }
 
 function pause() {
@@ -366,15 +386,9 @@ function onEvent(type, data) {
     const i = data.gate.stage, from = data.from;
     setStageHud(i);
     if (from !== i && data.gate.beat > 4) showBanner(i > from ? `LEVEL ${i + 1} ↑` : `LEVEL ${i + 1}`, describeStep(from, i));
-    if (forcedLevel === null && !picked) saveLevel(i);
     updateHud();
   } else if (type === 'levelDecision' || type === 'steady') {
-    // After a jump, only a level the coach has confirmed counts: one you
-    // were stepped up from, or kept at after a full window
-    if (picked && forcedLevel === null && !(type === 'steady' && data.top)) {
-      const held = type === 'steady' ? game.target : data.to > data.from ? data.from : -1;
-      if (held > settings.level) saveLevel(held);
-    }
+    if (data.top && forcedLevel === null) { progress.topped(); saveSettings(); }
   }
   if (type === 'levelDecision') {
     showSign(data.to > data.from ? 'Sounding good — <b>a step up</b> is coming' : 'Let’s take it <b>a bit easier</b> for a while');
@@ -384,7 +398,8 @@ function onEvent(type, data) {
     if (data.top) showSign('<b>Top of the ladder.</b> Keep riding!');
     updateHud();
   } else if (type === 'phrase') {
-    if (!BOT && !tutorial) saveSettings(); // what your ears know by now
+    if (!tutorial && forcedLevel === null) progress.played(data.gate.stage);
+    if (!tutorial) saveSettings(); // your place, and what your ears know by now
     const p = data.gate.phrase;
     showSign(p.willRepeat
       ? `That was <b>${p.name}</b> — once more, ride ahead of it`

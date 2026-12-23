@@ -837,3 +837,38 @@ test('no new chord while the last one is still shaky, but not forever', async ()
   for (let k = 0; k < 4; k++) for (let i = 0; i < 6; i++) stuck.coach({ stage: before }, 'hit');
   assert.equal(stuck.target, before + 1);
 });
+
+test('every section has its own save game', async () => {
+  const { Progress, partOf } = await import('../js/progress.js');
+  const first = name => LEVELS.findIndex(l => l.section === name);
+  const night = first('Night Shift'), minor = first('Minor Avenue'), detour = first('Detour Drive');
+  const saved = {}, p = new Progress(saved), ride = (...levels) => { p.start(); levels.forEach(l => p.played(l)); };
+  assert.equal(p.resume, 0);
+  ride(night, night + 1, night + 5, night + 4);
+  assert.deepEqual([p.resume, p.part('Night Shift').reached], [night + 4, night + 5]);
+  // Sneaking into another section leaves this one alone
+  ride(detour, detour + 3);
+  assert.equal(p.resume, detour + 3, 'Ride goes on with the last one');
+  assert.equal(p.part('Night Shift').at, night + 4);
+  assert.ok(!p.part('Night Shift').done && !p.part('Minor Avenue').started);
+  // Just looking changes nothing
+  p.start();
+  assert.equal(p.part('Night Shift').at, night + 4);
+  // Starting over: a new place to pick up, but the furthest stays
+  ride(night, night + 1);
+  assert.deepEqual([p.part('Night Shift').at, p.part('Night Shift').reached], [night + 1, night + 5]);
+  // Riding out into the next: done, starts over
+  ride(minor - 1, minor, minor + 1);
+  const n = p.part('Night Shift');
+  assert.ok(n.done && n.at === night && n.reached === minor - 1);
+  assert.equal(p.resume, minor + 1);
+  // Falling back into the one before is no finish
+  ride(detour, detour - 1);
+  assert.ok(!p.part('Detour Drive').done);
+  assert.equal(partOf(p.resume), 'Side Streets');
+  // It survives being stored, and the one level there used to be
+  assert.equal(new Progress(JSON.parse(JSON.stringify(saved))).resume, p.resume);
+  const old = new Progress(Progress.from(53, 66));
+  assert.deepEqual([old.resume, old.part('Minor Avenue').at, old.part('Home Lights').started], [53, 66, false]);
+  assert.equal(new Progress(Progress.from(0, 0)).resume, 0);
+});
