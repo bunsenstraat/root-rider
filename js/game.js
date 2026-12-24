@@ -12,12 +12,12 @@ import { Ears } from './ears.js';
 
 const GRACE_SEC = 0.2;
 
-// The coach: every WINDOW chords at the current level, ≥ UP of the credit
-// (a root = 1, late or the root's other colour = ½, miss = 0) moves you a rung up, below DOWN a rung
-// down; in between you stay and consolidate. Three misses in the last five
-// step down straight away — no waiting to be rescued. Six clean roots in a
-// row step up straight away.
-const WINDOW = 8, FAST = 6, FAST_SLOW = 4, UP = 0.9, DOWN = 0.65;
+// The coach is the bar at the top of the screen: every root fills it a step,
+// the root's other colour or a late one half a step, a miss takes MISS steps
+// back. Full (FILL steps, or FILL_SLOW where chords last two bars): a level
+// up. Three misses in the last five, or under DOWN of the credit over the
+// last WINDOW, and it's a level down: no waiting to be rescued.
+const FILL = 8, FILL_SLOW = 6, MISS = 3, WINDOW = 8, DOWN = 0.65;
 
 export class Game {
   // adaptive: the coach moves you up and down the ladder
@@ -28,7 +28,8 @@ export class Game {
     this.adaptive = adaptive;
     this.target = song.stageIdx; // the rung the coach has asked for
     this.peak = song.stageIdx;   // highest rung reached this ride
-    this.form = [];              // credit per chord in the current window
+    this.form = [];              // credit for the last chords at this level
+    this.steps = 0;              // how full the bar is
     this.scoreMult = scoreMult;
     this.locked = false; // the tutorial is driving
     this.conductor = conductor;
@@ -202,29 +203,30 @@ export class Game {
     if (g.stage !== this.target) return;
     // A gem that makes it harder was your dare, not your level
     if (g.mult > 1) return;
-    this.form.push({ ahead: 1, hit: 1, late: 0.5, near: 0.5, miss: 0 }[result]);
-    const recentMisses = this.form.slice(-5).filter(x => x === 0).length;
-    if (recentMisses >= 3) return this.moveLevel(-1);
-    // Clearly at home here: clean roots in a row, no need to wait for 8.
-    // Six of them — or four where chords last two bars (that's 8 bars).
-    const fast = this.song.stages[g.stage].barsPerChord > 1 ? FAST_SLOW : FAST;
-    if (this.form.length >= fast && this.form.every(x => x === 1)) return this.moveLevel(1);
-    if (this.form.length < WINDOW) return;
-    const acc = this.form.reduce((a, b) => a + b, 0) / this.form.length;
-    if (acc >= UP) this.moveLevel(1);
-    else if (acc < DOWN) this.moveLevel(-1);
-    else { this.form = []; this.onEvent('steady', { acc }); }
+    const credit = { ahead: 1, hit: 1, late: 0.5, near: 0.5, miss: 0 }[result], { form } = this;
+    this.steps = Math.max(0, this.steps + (credit || -MISS));
+    form.push(credit);
+    if (form.length > WINDOW) form.shift();
+    const poor = form.length === WINDOW && form.reduce((a, b) => a + b, 0) / WINDOW < DOWN;
+    if (poor || form.slice(-5).filter(x => x === 0).length >= 3) this.moveLevel(-1);
+    else if (this.steps >= this.fill) this.moveLevel(1);
   }
+
+  get fill() { return this.song.stages[this.target].barsPerChord > 1 ? FILL_SLOW : FILL; }
+
+  // How close to the next level, 0–1. Full while that one is on its way
+  get bar() { return this.target > this.stage ? 1 : Math.min(1, this.steps / this.fill); }
 
   moveLevel(dir) {
     this.form = [];
+    this.steps = dir > 0 ? 0 : Math.floor(this.fill / 3); // eased down: not all the way back
     const to = Math.max(0, Math.min(this.song.stages.length - 1, this.target + dir));
-    if (to === this.target) { this.onEvent('steady', { top: dir > 0 }); return; }
+    if (to === this.target) { if (dir > 0) this.steps = this.fill; this.onEvent('steady', { top: dir > 0 }); return; }
     const from = this.target;
     // Something new has to wait until what's here sits — but not forever
     if (dir > 0) {
       const next = this.song.stages[to], shaky = next.news && next.group !== this.song.stages[from].group && this.ears.shaky(this.song.stages[from]);
-      if (shaky && this.holds < 3) { this.holds++; this.onEvent('steady', { shaky }); return; }
+      if (shaky && this.holds < 3) { this.holds++; this.steps = this.fill / 2; this.onEvent('steady', { shaky }); return; }
     }
     this.holds = 0;
     this.target = to;

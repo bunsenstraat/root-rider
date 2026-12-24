@@ -181,28 +181,40 @@ test('changing level mid-ride: up and down, tempo follows, chords never swallowe
   }
 });
 
-test('the coach: up on ≥90 %, hold in between, back on a bad run', async () => {
+test('the coach is the bar: roots fill it, misses drain it, full is a level up', async () => {
   const { Game } = await import('../js/game.js');
-  const song = new Song({ startStage: 5, rng: seeded(4) });
-  const events = [];
-  const game = new Game({ song, conductor: { heardBeat: () => 0, onLaneChange() {} }, adaptive: true, onEvent: (t, d) => events.push([t, d]) });
-  const at = stage => ({ stage, deg: 0 });
-  const feed = (stage, results) => results.forEach(r => game.coach(at(stage), r));
-
-  feed(5, Array(6).fill('hit'));
-  assert.equal(game.target, 6, '6 clean in a row → up straight away');
-  assert.equal(song.stageIdx, 6);
-  feed(5, Array(8).fill('miss'));
-  assert.equal(game.target, 6, 'chords from the old level don\'t count');
-  feed(6, ['hit', 'hit', 'late', 'miss', 'hit', 'hit', 'late', 'hit']); // 6/8 = 0.75
-  assert.equal(game.target, 6, '75 % → stay and consolidate');
-  feed(6, ['hit', 'hit', 'hit', 'late', 'hit', 'hit', 'hit', 'hit']); // 7.5/8 = 0.94
-  assert.equal(game.target, 7, '≥ 90 % over 8 → up');
-  feed(7, ['hit', 'miss', 'hit', 'miss', 'miss']);
-  assert.equal(game.target, 6, '3 misses in 5 → straight back a rung');
-  feed(6, ['hit', 'late', 'miss', 'late', 'hit', 'miss', 'late', 'hit']); // 4.5/8 = 0.56
-  assert.equal(game.target, 5, 'below 65 % over 8 → back a rung');
-  assert.deepEqual(events.filter(e => e[0] === 'levelDecision').map(e => [e[1].from, e[1].to]), [[5, 6], [6, 7], [7, 6], [6, 5]]);
+  const start = firstRung(l => l.barsPerChord === 1);
+  const song = new Song({ startStage: start, rng: seeded(4) }), events = [];
+  const game = new Game({ song, conductor: { heardBeat: () => 0, onLaneChange() {} }, adaptive: true, onEvent: (t, d) => t === 'levelDecision' && events.push([d.from, d.to]) });
+  const feed = (stage, ...results) => results.forEach(r => game.coach({ stage, deg: 0 }, r));
+  const hits = n => Array(n).fill('hit');
+  assert.equal(game.bar, 0);
+  feed(start, ...hits(4));
+  assert.equal(game.bar, 0.5, 'half full, half way');
+  feed(start, 'miss');
+  assert.equal(game.bar, 1 / 8);
+  feed(start, 'late', 'near');
+  assert.equal(game.bar, 2 / 8);
+  feed(start, ...hits(5));
+  assert.equal(game.target, start);
+  feed(start, 'hit');
+  assert.equal(game.target, start + 1);
+  assert.equal(game.bar, 1, 'full until the new level arrives');
+  feed(start, ...Array(8).fill('miss'));
+  assert.equal(game.target, start + 1, 'chords from the old level don\'t count');
+  game.stage = start + 1;
+  assert.equal(game.bar, 0, 'and a fresh one');
+  feed(start + 1, 'hit', 'miss', 'hit', 'miss', 'miss');
+  assert.equal(game.target, start, '3 misses in 5: a level down');
+  game.stage = start;
+  assert.ok(game.bar > 0.2, 'not all the way back');
+  feed(start, 'near', 'near', 'miss', 'near', 'near', 'near', 'near', 'near');
+  assert.equal(game.target, start - 1, 'under 65 % over 8: a level down');
+  assert.deepEqual(events, [[start, start + 1], [start + 1, start], [start, start - 1]]);
+  // Two bars per chord: a shorter bar
+  game.stage = start - 1; game.steps = 0;
+  feed(start - 1, ...hits(6));
+  assert.equal(game.target, start);
 });
 
 test('rewind: a level change replans only the unscheduled future', () => {
@@ -824,7 +836,7 @@ test('no new chord while the last one is still shaky, but not forever', async ()
   const before = firstRung(l => l.lanes.includes(9)) - 1, events = [], ears = {};
   const song = new Song({ startStage: before, rng: seeded(4) });
   const game = new Game({ song, ears, conductor: { heardBeat: () => 0, onLaneChange() {} }, adaptive: true, onEvent: (t, d) => events.push([t, d]) });
-  const six = { lane: 12, quality: '6', minor: false }, clean = () => { for (let i = 0; i < 6; i++) game.coach({ stage: before }, 'hit'); };
+  const six = { lane: 12, quality: '6', minor: false }, clean = () => { for (let i = 0; i < 8; i++) game.coach({ stage: before }, 'hit'); };
   for (let i = 0; i < 5; i++) game.ears.heard(six, 'near');
   assert.ok(ears['12:6'][0] < 0.65 && song.need('12:6') > 0.3, 'remembered, and the band knows');
   clean();
@@ -834,7 +846,7 @@ test('no new chord while the last one is still shaky, but not forever', async ()
   clean();
   assert.equal(game.target, before + 1, 'it sits: on to vi');
   const stuck = new Game({ song: new Song({ startStage: before, rng: seeded(4) }), ears: { '12:6': [0.2, 50] }, conductor: { heardBeat: () => 0, onLaneChange() {} }, adaptive: true });
-  for (let k = 0; k < 4; k++) for (let i = 0; i < 6; i++) stuck.coach({ stage: before }, 'hit');
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 8; i++) stuck.coach({ stage: before }, 'hit');
   assert.equal(stuck.target, before + 1);
 });
 

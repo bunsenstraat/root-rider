@@ -1,7 +1,7 @@
 // Root Rider — boot, screens, input and the frame loop.
 
 import { audio } from './audio.js';
-import { Song, EFFECTS } from './song.js';
+import { Song } from './song.js';
 import { Conductor } from './conductor.js';
 import { Game } from './game.js';
 import { Extras } from './extras.js';
@@ -316,7 +316,6 @@ async function startRide(stageIdx, { tutorial: tut = false } = {}) {
   $('caption').classList.toggle('hidden', !tutorial);
   $('caption').innerHTML = tutorial ? 'Listen…' : '';
   updateHud();
-  setStageHud(stageIdx);
   if (!tutorial) {
     const L = LEVELS[stageIdx];
     showBanner(`LEVEL ${stageIdx + 1}`, stageIdx > progress.part(L.section).first
@@ -346,6 +345,7 @@ function pause() {
   if (state !== 'playing') return;
   state = 'paused';
   audio.pause();
+  $('pauseInfo').innerHTML = pauseInfo();
   show('pause');
 }
 function resume() {
@@ -384,7 +384,6 @@ function onEvent(type, data) {
     // A new rung has arrived (the band is playing it now)
     if (tutorial) return;
     const i = data.gate.stage, from = data.from;
-    setStageHud(i);
     if (from !== i && data.gate.beat > 4) showBanner(i > from ? `LEVEL ${i + 1} ↑` : `LEVEL ${i + 1}`, describeStep(from, i));
     updateHud();
   } else if (type === 'levelDecision' || type === 'steady') {
@@ -465,9 +464,9 @@ function onExtra(type, data) {
     if (data.clam) settings.met.clam = (settings.met.clam || 0) + 1;
     return;
   }
-  if (type === 'pocket') { conductor.pocket = true; popBonus('In the pocket! ×2', true); }
-  else if (type === 'riff') popBonus(`Riff! +${data.points}`);
-  else if (type === 'beam') popBonus(`Backbeat! +${data.points}`);
+  if (type === 'pocket') { conductor.pocket = true; popBonus('In the pocket!', true); }
+  else if (type === 'riff') popBonus('Riff!');
+  else if (type === 'beam') popBonus('Backbeat!');
   else if (type === 'gem') popBonus(GEM[data.gem].chip, true);
   else if (type === 'clam') popBonus('Clam!');
   updateHud();
@@ -478,8 +477,7 @@ let chipShown = '';
 function updateChip(effect) {
   const armed = !effect && game.extras && game.extras.armed;
   const kind = effect || armed;
-  const mult = effect && EFFECTS[effect].mult > 1 ? ` ×${EFFECTS[effect].mult}` : '';
-  const text = kind ? (armed ? `next: ${GEM[kind].chip}` : GEM[kind].chip + mult) : '';
+  const text = kind ? (armed ? `next: ${GEM[kind].chip}` : GEM[kind].chip) : '';
   if (text === chipShown) return;
   chipShown = text;
   $('effect').textContent = text;
@@ -640,27 +638,29 @@ function showBanner(big, sub) {
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
 
-function setStageHud(i) {
-  $('stageName').textContent = tutorial ? 'First ride' : `Level ${i + 1} · ${LEVELS[i].section}${song && song.rootless ? ' · rootless' : ''}`;
-}
-
+// The one thing at the top: how close you are to the next level (in the
+// tutorial: how far through it you are)
+let barAt = 0;
 function updateHud() {
   if (!game) return;
-  $('score').textContent = game.score.toLocaleString();
-  $('mult').textContent = `×${game.mult}`;
-  $('comboN').textContent = game.combo > 1 ? `${game.combo} in a row` : '';
-  // Form: your last chords at this level (the coach decides on 8)
-  const f = game.form.slice(-8);
-  $('form').innerHTML = Array.from({ length: 8 }, (_, i) => {
-    const v = f[i];
-    return `<i class="${v === undefined ? '' : v === 1 ? 'ok' : v > 0 ? 'late' : 'miss'}"></i>`;
-  }).join('');
-  const x = game.extras;
-  $('mult').textContent = `×${game.mult * (x && x.pocket ? 2 : 1)}`;
-  $('hud').classList.toggle('pocket', !!(x && x.pocket));
-  // The bar: how far up the whole ladder you are (or through the tutorial)
-  const done = game.stats.hit + game.stats.late + game.stats.near + game.stats.miss;
-  $('stageFill').style.width = tutorial ? `${Math.min(100, (done / tutChords) * 100)}%` : `${((game.stage + 1) / LEVELS.length) * 100}%`;
+  const { hit, late, near, miss } = game.stats, el = $('levelBar');
+  const to = tutorial ? Math.min(1, (hit + late + near + miss) / tutChords) : game.bar;
+  el.firstElementChild.style.width = `${to * 100}%`;
+  el.setAttribute('aria-valuenow', Math.round(to * 100));
+  el.classList.toggle('full', to >= 1);
+  if (to === barAt) return;
+  el.classList.remove('up', 'down'); void el.offsetWidth;
+  // Emptied by a new level is no loss
+  if (to > barAt || barAt < 1) el.classList.add(to > barAt ? 'up' : 'down');
+  setTimeout(() => el.classList.remove('up', 'down'), 500);
+  barAt = to;
+}
+
+// Where you are, for who wants to know: on the pause screen
+function pauseInfo() {
+  if (tutorial) return 'First ride';
+  const L = LEVELS[game.stage], g = song.gates.find(x => x.beat >= game.lastBeat) || song.gates[0];
+  return `<b>${L.section}</b> · level ${game.stage + 1}<br>${keyName(g.key, g.minor)} · ${Math.round(60 / song.spbAt(g.beat))} bpm · ${game.score.toLocaleString()} points`;
 }
 
 function bonusLine() {
@@ -843,7 +843,6 @@ function frame(now) {
     if (up && `${up.key}:${up.stage}:${up.phrase.effect}` !== shownKey) {
       shownKey = `${up.key}:${up.stage}:${up.phrase.effect}`;
       world.setKey(up.key);
-      $('keyName').textContent = `Key of ${keyName(up.key, up.minor)} · ${Math.round(60 / song.spbAt(up.beat))} bpm`;
     }
   } else {
     // Attract mode: a silent ride at 96 bpm
@@ -863,11 +862,9 @@ function frame(now) {
   if (state === 'playing') updateHudLive();
   requestAnimationFrame(frame);
 }
-let lastCombo = -1;
 function updateHudLive() {
-  const pocket = !!(game.extras && game.extras.pocket);
-  if (conductor.pocket !== pocket) { conductor.pocket = pocket; updateHud(); }
-  if (game.combo !== lastCombo) { lastCombo = game.combo; updateHud(); }
+  conductor.pocket = !!(game.extras && game.extras.pocket);
+  if (!tutorial && game.bar !== barAt) updateHud();
 }
 requestAnimationFrame(frame);
 

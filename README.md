@@ -125,14 +125,18 @@ either way, so the other colour is half right, and you
 learn to tell Imaj7 from I6 (which has the notes of vi7) and V7 from
 V7sus4 (which sounds like IV over V). (ii's 7th holds into the sus4; the sus chord's ♭7 falls into I.)
 
-**The coach** (`js/game.js`) watches your last chords at the current rung
-(the dots in the top right; a root counts 1, LATE or the root's other colour ½, a miss 0):
-- every 8 chords: **≥ 90 %** → a rung up · **65–90 %** → stay and
-  consolidate · **< 65 %** → a rung down
-- 6 clean roots in a row (4 on the two-bars-per-chord rungs) → up straight away
-- 3 misses in the last 5 → down straight away
+**The coach** (`js/game.js`) is the bar at the top, the only thing up there
+while you ride: how close you are to the next level.
+- every root fills it one step of 8 (6 where chords last two bars); LATE or
+  the root's other colour half a step; a miss takes 3 back
+- full → a level up
+- 3 misses in the last 5, or under 65 % over the last 8 → a level down, with
+  the bar a third full
 - before a rung with a new chord: if one you already have is still shaky, you
   stay a little longer (three times at most)
+
+Level, key, tempo and points are on the pause screen; points are added up
+at the end of a ride.
 
 **Your ears** (`js/ears.js`): the game remembers how well you know each chord,
 also between rides, and the band plays the shaky ones more often.
