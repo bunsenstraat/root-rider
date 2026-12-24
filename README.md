@@ -64,8 +64,8 @@ switch back (`js/extras.js`, looks in `js/arcade.js`):
   twice the tempo (×2). A style, at the same tempo, for two: *bossa*,
   *walking* (in four; your bass walks the chord while you're in its lane,
   in any other lane you hear that lane's root), *second line*
-  (a New Orleans street parade), *disco* (four on the floor, a bass in octaves,
-  a mirror ball), *samba* or *lo-fi*. *Rootless* (×1.5) and *guide tones only*,
+  (a New Orleans street parade), *disco* (seventies style: four on the floor,
+  a scratching guitar, a bass in octaves, a mirror ball; it brings its own tempo), *samba* or *lo-fi*. *Rootless* (×1.5) and *guide tones only*,
   just the 3rd and 7th (×2), for two. Sometimes there are two to choose
   from. The coach ignores the hard ones.
 

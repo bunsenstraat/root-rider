@@ -7,16 +7,19 @@
 //   ghost   how often the bass skips a muted note in before the next one
 //   comp    (bar number) → the piano's hits in a bar [beat, touch], at least
 //           a beat apart; a new chord's own hit comes on top
-//   bass    (bar of this chord, called) → [beat, step] in a bar. Steps are
+//   bass    (bar of this chord, called, bpm) → [beat, step] in a bar. Steps are
 //           played only while you're in the chord's own lane; in any other
 //           you hear that lane's root, so you can always tell. `called`: the
 //           piano is already on the next chord. They never lead to the next
 //           root: that would give it away.
 //   drums   (beat number, hit, { pocket, rng, bpm }); hit(name, offset in
 //           beats, level, pan)
+//   guitar  sixteenths over a bar, if there's one (conductor.js)
+//   tempo   (level's bpm) → its own, if it can't do without
 //   bpm     [slowest, fastest] it feels good at
 
 const SWUNG = 2 / 3, LAZY = 0.58, STREET = 0.6;
+export const TWO_IN_ONE = 88; // disco: below this tempo the band feels two beats in each one
 
 export const GROOVES = {
   // A light two-feel: ride with the swung skip, hi-hat foot on 2 and 4, a
@@ -110,25 +113,34 @@ export const GROOVES = {
     },
   },
 
-  // Disco: four on the floor, the open hat in between, claps on 2 and 4, and
-  // a bass that jumps octaves. Below 80 that would be a slow shuffle home, so
-  // the drums play it twice as fast.
+  // Disco, seventies style: four on the floor, open hats in between, claps,
+  // a bass that dances around the beat and a scratching guitar. It only works
+  // around 110 to 130, so it brings its own tempo. Most levels are slower than
+  // that: there the band feels two beats in each of yours, and the chords
+  // come a little slower, not faster.
   disco: {
-    eighth: 1 / 2, touch: 1.02, bpm: [62, 138],
-    comp: bar => (bar % 2 ? [[0.5, 0.52], [1.5, 0.5], [3, 0.55]] : [[0, 0.62], [1.5, 0.52], [2.5, 0.55]]),
-    bass: () => [0, 1, 2, 3].flatMap(b => [[b, 'root'], [b + 1 / 2, 'octave']]),
+    eighth: 1 / 2, touch: 0.95, bpm: [50, 148],
+    tempo: bpm => (bpm < TWO_IN_ONE ? Math.max(57, Math.min(64, bpm)) : Math.max(Math.min(bpm, 124), Math.min(bpm * 1.12, 114))),
+    comp: () => [[0, 0.62], [2.5, 0.5]],
+    bass(bar, called, bpm) {
+      const line = called ? [[0, 'root'], [0.75, 'root'], [1.5, 'octave'], [2, 'root'], [2.75, 'root'], [3.5, 'octave']]
+        : [[0, 'root'], [0.75, 'root'], [1.5, 'octave'], [2, 'root'], [2.75, 'fifth'], [3.5, 'octave']];
+      if (bpm >= TWO_IN_ONE) return line;
+      const answer = called ? line : [[0, 'root'], [0.75, 'octave'], [1.5, 'seventh'], [2, 'fifth'], [2.75, 'third'], [3.5, 'octave']];
+      return [...line, ...answer.map(([at, x]) => [at + 4, x])].map(([at, x]) => [at / 2, x]);
+    },
+    // Sixteenths over a bar of the dance: X the chord, x a muted scratch
+    guitar: 'x.XxX.xXx.XxXxX.',
     drums(n, hit, { pocket, bpm }) {
-      const b = n % 4;
-      if (bpm < 80) {
-        hit('kick', 0, 0.54); hit('kick', 1 / 2, 0.44); hit('clap', 1 / 2, 0.28, -0.1);
-        for (const at of [1 / 4, 3 / 4]) hit('openHat', at, 0.17, 0.25);
-      } else {
-        hit('kick', 0, 0.56);
-        if (b % 2) { hit('clap', 0, 0.32, -0.1); hit('snare', 0, 0.12); }
-        hit('hat', 1 / 4, 0.1, 0.25); hit('openHat', 1 / 2, 0.22, 0.25); hit('hat', 3 / 4, 0.12, 0.25);
+      const k = bpm < TWO_IN_ONE ? 2 : 1;
+      for (let i = 0; i < k; i++) {
+        const b = (n * k + i) % 4, at = x => (i + x) / k;
+        hit('kick', at(0), 0.56);
+        if (b % 2) { hit('clap', at(0), 0.3, -0.1); hit('snare', at(0), 0.14); }
+        hit('hat', at(0), 0.1, 0.25); hit('hat', at(1 / 4), 0.08, 0.25); hit('hat', at(3 / 4), 0.11, 0.25);
+        hit('openHat', at(1 / 2), 0.2, 0.25);
+        if (pocket) { hit('tambourine', at(1 / 2), 0.18, -0.3); if (b === 3) hit('tomHi', at(3 / 4), 0.22, -0.2); }
       }
-      hit('hat', 0, 0.12, 0.25);
-      if (pocket) { hit('tambourine', 1 / 2, 0.22, -0.3); if (b === 3) hit('tomHi', 3 / 4, 0.24, -0.2); }
     },
   },
 

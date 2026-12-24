@@ -551,6 +551,7 @@ test('a new kind of bonus is introduced where there is time to take it in', asyn
 
 test('gems: the band changes for a progression or two, then goes back by itself', async () => {
   const { EFFECTS, STYLES } = await import('../js/song.js');
+  const { GROOVES } = await import('../js/grooves.js');
   for (const kind of Object.keys(EFFECTS)) for (const level of [8, 24, 38, 150]) {
     const s = new Song({ startStage: level, rng: seeded(level + 3) }), st = LEVELS[level];
     s.ensure(60);
@@ -563,7 +564,7 @@ test('gems: the band changes for a progression or two, then goes back by itself'
     assert.ok(on.every(p => p.effect === kind) && s.phrases[s.phrases.length - 1].effect === null);
     const last = s.phrases.indexOf(on[on.length - 1]), after = s.phrases[last + 1];
     const bpm = b => Math.round(60 / s.spbAt(b));
-    assert.equal(bpm(on[0].from), st.bpm * (kind === 'double' ? 2 : 1));
+    assert.equal(bpm(on[0].from), kind === 'disco' ? Math.round(GROOVES.disco.tempo(st.bpm)) : st.bpm * (kind === 'double' ? 2 : 1));
     assert.equal(bpm(after.from), st.bpm, 'tempo comes back');
     for (const p of on) for (const g of p.gates) {
       assert.equal(g.beat % 4, 0);
@@ -578,7 +579,7 @@ test('gems: the band changes for a progression or two, then goes back by itself'
       for (const b of bass) assert.ok(tones.includes(pc(b.iv)), 'only notes of the chord');
       if (kind === 'walk') assert.ok(bass.every((b, i) => b.beat === g.beat + i) && new Set(bass.map(b => b.iv)).size > 1, 'in four');
       if (kind === 'bossa') assert.ok(bass.some(b => (b.beat - g.beat) % 4 === 1.5), 'the bossa bass');
-      if (kind === 'disco') assert.ok(bass.every((b, i) => b.iv === (i % 2 ? 12 : 0)), 'octaves');
+      if (kind === 'disco') assert.ok(bass.some(b => b.iv === 12) && bass.some(b => (b.beat - g.beat) % 1), 'octaves, off the beat');
       if (kind === 'parade') assert.ok(bass.some(b => Math.abs((b.beat - g.beat) % 4 - 1.6) < 1e-9) && bass.some(b => (b.beat - g.beat) % 4 === 3), 'the tresillo');
       if (kind === 'bossa' || kind === 'samba' || kind === 'disco') {
         for (const c of s.comp.filter(c => c.beat >= g.call && c.beat < g.end)) assert.equal(c.beat % 0.5, 0, 'straight eighths');
@@ -914,4 +915,13 @@ test('sparkles of harmony: the colour of the chord you found, never its root, ov
   assert.ok(sp.after(g, 'hit', o).length > sp.after(g, 'hit', { ...o, tier: 1 }).length, 'more as it goes better');
   for (const r of ['miss', 'late', 'near']) assert.equal(sp.after(g, r, o).length, 0);
   assert.equal(sp.after(g, 'hit', { ...o, busy: true }).length, 0, 'not over a trail of sparks');
+});
+
+test('disco brings its own tempo: always one you can dance to, never much faster than your level', async () => {
+  const { GROOVES, TWO_IN_ONE } = await import('../js/grooves.js');
+  for (const { bpm } of LEVELS) {
+    const t = GROOVES.disco.tempo(bpm), felt = t < TWO_IN_ONE ? 2 * t : t;
+    assert.ok(felt >= 98 && felt <= 128, `${bpm} → ${felt}`);
+    assert.ok(t <= Math.max(57, bpm * 1.12) + 1e-9);
+  }
 });

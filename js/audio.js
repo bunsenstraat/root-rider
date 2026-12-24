@@ -68,6 +68,8 @@ class Audio {
     this.verb.connect(verbOut);
     verbOut.connect(this.master);
     const send = (src, amt) => { const g = ctx.createGain(); g.gain.value = amt; src.connect(g); g.connect(this.verb); };
+    this.guitarBus = bus(1.5); // short strokes: about 8 dB under the piano (measured)
+    send(this.guitarBus, 0.18);
     send(this.pianoBus, 0.5);
     send(this.drumBus, 0.25);
     send(this.bassBus, 0.12); // the same room, no more: low end gets muddy
@@ -143,8 +145,10 @@ class Audio {
       snap: () => this.renderSnap(sr),
       openHat: () => this.renderHiss(sr, 0.3, 'highpass', 6800, 0.24),
       clap: () => this.renderClap(sr),
+      scratch: () => this.renderHiss(sr, 0.07, 'bandpass', 2300, 0.04),
     };
     for (const [k, f] of Object.entries(drumJobs)) this.drums[k] = await f();
+    this.strings = [62, 66, 70].map(m => this.renderString(m, sr));
     const order = [...SAMPLE_ANCHORS].sort((a, b) => Math.abs(a - 60) - Math.abs(b - 60));
     for (const a of order) this.piano.set(a, await this.renderPiano(a, sr));
     this.moreTakes(); // not awaited: you can play already
@@ -172,6 +176,32 @@ class Audio {
       o.connect(g); g.connect(this.pianoBus);
       o.start(when); o.stop(when + ring + 0.02);
     }
+  }
+
+  // A clean electric guitar string (a plucked delay line), picked near the
+  // bridge. Comes with the pitch it really has: a delay is whole samples
+  renderString(midi, sr) {
+    const n = Math.round(sr / midiToFreq(midi) + 0.5), len = Math.round(sr * 0.5), pick = Math.round(n * 0.13);
+    const loop = new Float32Array(n), raw = Array.from({ length: n }, () => Math.random() * 2 - 1);
+    for (let i = 0; i < n; i++) loop[i] = raw[i] - raw[(i - pick + n) % n];
+    const buf = this.ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+    let low = 0;
+    for (let i = 0; i < len; i++) {
+      const x = loop[i % n];
+      loop[i % n] = 0.996 * 0.5 * (x + loop[(i + 1) % n]);
+      low += 0.035 * (x - low); // a single coil has little bottom
+      d[i] = x - low;
+    }
+    return { buf: this.normalise(buf), freq: sr / (n - 0.5) };
+  }
+
+  // One stroke: notes low to high, or null for a muted scratch
+  guitar(notes, when, { dur = 0.13, level = 1, cutoff = 6000 } = {}) {
+    if (!notes) { this.playBuffer(this.drums.scratch, when, { level: 0.3 * level, bus: this.guitarBus, pan: -0.35, cutoff: Math.max(2500, cutoff) }); return; }
+    notes.forEach((m, i) => {
+      const f = midiToFreq(m), s = this.strings.reduce((a, b) => (Math.abs(b.freq - f) < Math.abs(a.freq - f) ? b : a));
+      this.playBuffer(s.buf, when + i * 0.005, { rate: f / s.freq, dur, level: 0.34 * level, bus: this.guitarBus, pan: -0.35, cutoff });
+    });
   }
 
   makeImpulse(seconds) {

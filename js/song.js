@@ -21,7 +21,8 @@ import { STAGES } from './stages.js';
 // What a gem does to the band, for a couple of progressions (extras.js):
 //   double    twice the tempo (once: it's a dash), called at least two beats
 //             early because those beats are short
-//   bossa, walk, parade, disco, samba, lofi   another groove (grooves.js), same tempo
+//   bossa, walk, parade, disco, samba, lofi   another groove (grooves.js), same
+//             tempo, except disco
 //   rootless  the piano leaves out the root
 //   guide     only the guide tones: the 3rd and the 7th (or 6th, or the 4th
 //             of a sus chord)
@@ -278,7 +279,8 @@ export class Song {
     while (this.open && this.nextGate - leads[0] < this.open.beat + 2) this.nextGate += 4;
 
     // Tempo for this phrase, from the bar its first chord is called in
-    const bpm = Math.min(st.maxBpm || 999, st.bpm + st.ramp * this.stagePhrases) * (effect === 'double' ? 2 : 1);
+    const level = Math.min(st.maxBpm || 999, st.bpm + st.ramp * this.stagePhrases), { tempo } = grooveOf(effect);
+    const bpm = tempo ? tempo(level) : level * (effect === 'double' ? 2 : 1);
     const firstCall = this.nextGate - leads[0];
     const from = Math.floor(firstCall / 4) * 4;
     this.setTempo(from, bpm);
@@ -396,10 +398,10 @@ export class Song {
     // decided when it's played, by the energy (conductor.js).
     const tones = CHORD_TONES[gate.quality];
     const lineOf = g => {
-      const line = [];
+      const line = [], bpm = 60 / this.spbAt(beat);
       for (let bar = beat; bar < next.beat - 0.01; bar += 4) {
         const n = (bar - beat) / 4;
-        const now = g.bass(n, false), then = g.bass(n, true);
+        const now = g.bass(n, false, bpm), then = g.bass(n, true, bpm);
         now.forEach(([at], i) => {
           const b = bar + at, called = b >= next.call - 1e-9;
           if (b < next.beat - 0.01) line.push({ beat: b, called, iv: stepOf((called ? then : now)[i][1], tones) });

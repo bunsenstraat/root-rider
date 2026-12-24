@@ -6,14 +6,17 @@
 // you're in, because the bass is you.
 
 import { audio } from './audio.js';
-import { bassMidi, laneRoot } from './theory.js';
-import { GROOVES, grooveOf, energise } from './grooves.js';
+import { bassMidi, laneRoot, CHORD_TONES } from './theory.js';
+import { GROOVES, TWO_IN_ONE, grooveOf, energise } from './grooves.js';
 
 // Everything, the bass included, is handed to the audio clock this far
 // ahead. A busy phone can wake the timer late; with a short lookahead that
 // made the bass drag behind the band. Steering after a bass note has been
 // scheduled re-aims it (see onLaneChange), so it can still follow you.
 const LOOKAHEAD = 0.15;
+
+// Three strings up high: the chord's 3rd, 5th and 7th
+const guitarNotes = g => CHORD_TONES[g.quality].map(t => { const m = g.key + g.deg + t; return 62 + (((m - 62) % 12) + 12) % 12; }).sort((a, b) => a - b);
 
 export class Conductor {
   constructor(song, { getDegree, calib = 0 }) {
@@ -211,6 +214,8 @@ export class Conductor {
     const hit = (name, at, level, pan) => audio.drum(name, t + at * spb, level * drive, pan);
     groove.drums(n, hit, { pocket: this.pocket, rng: Math.random, bpm: 60 / spb });
 
+    if (groove.guitar) this.scheduleGuitar(n, groove.guitar, spb);
+
     if (!this.energy) return;
     const coming = this.gateStartingAt(n - b + 4);
     const start = g => (!g || g.phrase.gates[0] !== g ? null : g.free ? 'key' : 'phrase');
@@ -222,6 +227,22 @@ export class Conductor {
       landing: gate && gate.stageStart ? null : start(gate), // that one has its crash
       up: this.tier > was,
     });
+  }
+
+  // The disco guitar: sixteenths, partly muted. Like the bass it stays on the
+  // chord you're in; once the piano has called the next one it only scratches,
+  // so it gives nothing away. A filter slowly opens and closes on it.
+  scheduleGuitar(n, pattern, spb) {
+    const k = 60 / spb < TWO_IN_ONE ? 2 : 1, from = this.song.phraseAt(n).gates[0].beat;
+    const cutoff = 700 * Math.pow(2, 1.8 * (1 - Math.cos((n - from) * Math.PI * k / 32)));
+    for (let i = 0; i < 4 * k; i++) {
+      const c = pattern[(n * 4 * k + i) % pattern.length];
+      if (c === '.') continue;
+      const beat = n + i / (4 * k), g = this.song.gates.filter(g => g.beat <= beat).pop();
+      const open = c === 'X' && g && g.end !== null && beat < g.end - 0.01;
+      const notes = open ? guitarNotes(g) : null;
+      audio.guitar(notes, this.at(beat), { dur: spb / k * 0.3, level: i % 4 === 2 ? 1 : 0.8, cutoff });
+    }
   }
 
   // The groove of a phrase; swing walks once the energy is there
