@@ -9,13 +9,12 @@
 //  - a trail of notes says nothing about the next chord, and ending up in
 //    its lane by following one doesn't count as being ahead
 //
-// Kinds: a trail of sparks to fly through (later with clams — wrong notes —
-// to dodge), beams to hop on the backbeat, and gems. Sparks and beams add to
+// Kinds: a trail of sparks to fly through, beams to hop on the backbeat, and gems. Sparks and beams add to
 // the energy (energy.js), like roots do; when it's full you're in the pocket:
 // 16 beats of double points. A gem is a dare: take it and the band changes for a progression or
 // two (EFFECTS in song.js), then goes back by itself; leave it and nothing
 // happens. Now and then there are two, to choose from. Styles (bossa, walking,
-// second line, samba, lo-fi) take turns as one kind, so they don't crowd out the dares. Logic only: no DOM, no audio, no Three.js.
+// second line, disco, samba, lo-fi) take turns as one kind, so they don't crowd out the dares. Logic only: no DOM, no audio, no Three.js.
 
 import { STYLES } from './song.js';
 
@@ -23,9 +22,9 @@ const GEM_REST = 40; // beats between gems, so the band gets to be itself
 const GRACE = 0.14;  // seconds either side for a spark
 const HOP = 0.2;     // and for a hop
 // The level (0-based) each one can first turn up at
-const FROM = { sparks: 1, gem: 2, beam: 3, clam: 8, mix: 14 };
+const FROM = { sparks: 1, gem: 2, beam: 3, mix: 14 };
 const KINDS = ['sparks', 'beam', 'gem', 'mix'];
-export const GEMS = { bossa: 2, double: 4, walk: 5, parade: 6, rootless: 7, lofi: 9, guide: 11, samba: 13 };
+export const GEMS = { bossa: 2, double: 4, walk: 5, parade: 6, disco: 8, rootless: 7, lofi: 9, guide: 11, samba: 13 };
 
 export class Extras {
   // seen: how often the player has met each kind (kept between rides); a new
@@ -43,6 +42,9 @@ export class Extras {
     this.hopBeat = -Infinity;
     this.stats = { sparks: 0, riffs: 0, hops: 0, gems: 0, pockets: 0, points: 0 };
   }
+
+  // Chasing a trail, which plays the chord itself
+  get riffing() { return !!(this.active && this.active.trail.length); }
 
   get pocket() { return this.game.energy.pocket; }
 
@@ -88,10 +90,10 @@ export class Extras {
   start(kind, g, free, back) {
     const isNew = kind !== 'mix' && !this.seen[kind];
     const items = [];
-    if (kind === 'sparks') this.trail(items, g, isNew ? free.slice(-2) : free.slice(0, 4), !isNew);
+    if (kind === 'sparks') this.trail(items, g, isNew ? free.slice(-2) : free.slice(0, 4));
     if (kind === 'beam') items.push({ type: 'beam', beat: isNew ? back[back.length - 1] : back[Math.floor(this.rng() * back.length)] });
     if (kind === 'mix') {
-      this.trail(items, g, free.slice(0, -1), true);
+      this.trail(items, g, free.slice(0, -1));
       items.push({ type: 'beam', beat: free[free.length - 1] });
     }
     if (kind === 'gem') this.offer(items, g, free);
@@ -105,7 +107,7 @@ export class Extras {
     this.last = kind;
     const offered = items.filter(it => it.type === 'gem').map(it => it.gem);
     const kindsMet = kind === 'mix' ? ['sparks', 'beam'] : kind === 'gem' ? offered.map(o => `gem:${o}`) : [kind];
-    this.onEvent('start', { kind, isNew, gems: offered, seen: Math.min(...kindsMet.map(k => this.seen[k] || 0)), clam: items.some(i => i.type === 'clam') });
+    this.onEvent('start', { kind, isNew, gems: offered, seen: Math.min(...kindsMet.map(k => this.seen[k] || 0)) });
     for (const k of kindsMet) this.seen[k] = (this.seen[k] || 0) + 1;
   }
 
@@ -151,14 +153,12 @@ export class Extras {
     this.conductor.applyEffect(it.gem);
   }
 
-  // Sparks wander off from the lane you're in, a lane at a time. A clam may
-  // sit where you'd end up by not moving.
-  trail(items, g, beats, clams) {
+  // Sparks wander off from the lane you're in, a lane at a time.
+  trail(items, g, beats) {
     const lanes = g.lanes;
     let i = Math.max(0, lanes.indexOf(this.game.deg));
     let dir = this.rng() < 0.5 ? 1 : -1;
     beats.forEach((beat, k) => {
-      const was = i;
       const tight = k === 0 && beats.length > 1 && this.song.spbAt(beat) * (beat - this.beat) < 0.8;
       if (!tight) {
         if (this.rng() < 0.25) dir = -dir;
@@ -166,7 +166,6 @@ export class Extras {
         i += dir;
       }
       items.push({ type: 'spark', beat, lane: lanes[i], at: i, n: lanes.length, k, midi: this.chime(g, k) });
-      if (clams && i !== was && g.stage >= FROM.clam && this.rng() < 0.5) items.push({ type: 'clam', beat, lane: lanes[was], at: was, n: lanes.length });
     });
   }
 
@@ -196,11 +195,6 @@ export class Extras {
         if (this.game.laneAt(it.beat) === it.lane) this.take(it);
         else if (beat > it.beat + GRACE / sec) it.state = 'missed';
         else if (this.game.deg === it.lane) this.take(it);
-      } else if (it.type === 'clam') {
-        if (beat < it.beat) continue;
-        const hit = this.game.laneAt(it.beat) === it.lane;
-        it.state = hit ? 'caught' : 'missed';
-        if (hit) { this.charge(-0.08); this.conductor.clam(); this.onEvent('clam', { item: it }); }
       } else if (it.type === 'beam') {
         if (Math.abs(this.hopBeat - it.beat) * sec <= HOP) {
           if (!it.sounded) { it.sounded = true; this.conductor.crack(it.beat); }
@@ -212,7 +206,7 @@ export class Extras {
         } else if (beat > it.beat + HOP / sec) it.state = 'missed';
       }
     }
-    if (!a.riff && a.trail.length > 1 && a.trail.every(it => it.state === 'caught') && !a.items.some(it => it.type === 'clam' && it.state === 'caught')) {
+    if (!a.riff && a.trail.length > 1 && a.trail.every(it => it.state === 'caught')) {
       a.riff = true;
       this.stats.riffs++;
       this.pay(25 * a.trail.length, 0.08, 'riff', { item: a.trail[a.trail.length - 1] });
@@ -257,7 +251,7 @@ export class Extras {
 
   botPlay(beat) {
     const a = this.active;
-    const next = a.items.find(it => it.type !== 'clam' && it.state === 'coming' && it.beat > beat - 0.02);
+    const next = a.items.find(it => it.state === 'coming' && it.beat > beat - 0.02);
     if (next && next.type !== 'beam' && beat > next.beat - 0.45) this.game.setDegree(next.lane, false);
     const beam = a.items.find(it => it.type === 'beam' && it.state === 'coming');
     if (beam && beat > beam.beat - 0.06 && Math.abs(this.hopBeat - beam.beat) > 0.3) this.hop();

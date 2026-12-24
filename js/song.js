@@ -21,19 +21,19 @@ import { STAGES } from './stages.js';
 // What a gem does to the band, for a couple of progressions (extras.js):
 //   double    twice the tempo (once: it's a dash), called at least two beats
 //             early because those beats are short
-//   bossa, walk, parade, samba, lofi   another groove (grooves.js), same tempo
+//   bossa, walk, parade, disco, samba, lofi   another groove (grooves.js), same tempo
 //   rootless  the piano leaves out the root
 //   guide     only the guide tones: the 3rd and the 7th (or 6th, or the 4th
 //             of a sus chord)
 // `mult`: what a root is worth meanwhile. HOME chords stay whole.
 export const EFFECTS = {
   double: { phrases: 1, mult: 2 }, bossa: { phrases: 2, mult: 1 },
-  walk: { phrases: 2, mult: 1 }, parade: { phrases: 2, mult: 1 }, samba: { phrases: 2, mult: 1 }, lofi: { phrases: 2, mult: 1 },
+  walk: { phrases: 2, mult: 1 }, parade: { phrases: 2, mult: 1 }, disco: { phrases: 2, mult: 1 }, samba: { phrases: 2, mult: 1 }, lofi: { phrases: 2, mult: 1 },
   rootless: { phrases: 2, mult: 1.5 }, guide: { phrases: 2, mult: 2 },
 };
 // A chord as the ear knows it, whatever the key
 export const chordKey = (lane, quality, minor) => `${minor ? 'm' : ''}${lane}:${quality}`;
-export const STYLES = ['bossa', 'walk', 'parade', 'samba', 'lofi'];
+export const STYLES = ['bossa', 'walk', 'parade', 'disco', 'samba', 'lofi'];
 export const MAX_DOUBLE_BPM = 208;
 
 const SNAP_FIELDS = ['stageGates', 'stagePhrases', 'key', 'phrasesInKey', 'nextGate', 'prevVoicing', 'lastProg',

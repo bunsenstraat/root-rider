@@ -39,16 +39,16 @@ button.primary {
 @keyframes barDown { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @keyframes star { from { transform: translateY(-50%) scale(1); } to { transform: translateY(-50%) scale(1.3); } }
 @media (prefers-reduced-motion: reduce) { #levelBar.down, #levelBar.full b { animation: none; } }
-#hud button { pointer-events: auto; touch-action: none; padding: 0.35em 0.8em; font-size: 0.9rem; position: relative; }
+#hud button { background: rgba(12,5,30,0.62); pointer-events: auto; touch-action: none; padding: 0.35em 0.8em; font-size: 0.9rem; position: relative; }
 #hud button::after { content: ''; position: absolute; inset: -10px -3px -14px; } /* finger-sized */
-#bonus { font-weight: 800; font-size: 0.95rem; color: #ffd27a; opacity: 0; white-space: nowrap; text-shadow: 0 0 10px rgba(255,190,90,0.8); }
+#bonus { font-weight: 800; font-size: 0.95rem; color: #ffd27a; opacity: 0; white-space: nowrap; text-shadow: 0 0 3px #12061f, 0 1px 6px #12061f, 0 0 12px rgba(18,6,31,0.8); }
 #bonus.show { animation: bonus 1.3s ease-out forwards; }
 #bonus.big { font-size: 1.2rem; }
 @keyframes bonus { 0% { opacity: 0; transform: translateY(8px) scale(0.8); } 15% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-4px); } }
 #effect { display: none; font-size: 0.82rem; font-weight: 800; padding: 2px 11px; border-radius: 999px; border: 1.5px solid currentColor; background: rgba(12,5,30,0.7); white-space: nowrap; }
 #effect.on { display: inline-block; animation: chip 0.4s ease-out; }
 #effect.armed { opacity: 0.7; border-style: dashed; }
-#effect.double { color: #ffb27a; } #effect.bossa { color: #8dffc2; } #effect.walk { color: #ffdf9a; } #effect.parade { color: #e2b0ff; } #effect.samba { color: #ffa3d6; } #effect.lofi { color: #b6c6ff; } #effect.rootless { color: #cdb8ff; } #effect.guide { color: #a5e4ff; }
+#effect.double { color: #ffb27a; } #effect.bossa { color: #8dffc2; } #effect.walk { color: #ffdf9a; } #effect.parade { color: #e2b0ff; } #effect.disco { color: #ffb8f0; } #effect.samba { color: #ffa3d6; } #effect.lofi { color: #b6c6ff; } #effect.rootless { color: #cdb8ff; } #effect.guide { color: #a5e4ff; }
 @keyframes chip { 0% { transform: scale(0.5); } 60% { transform: scale(1.15); } 100% { transform: none; } }
 #keysBtn.off { opacity: 0.4; }
 
@@ -162,6 +162,9 @@ label.vol .volVal { width: 3em; text-align: left; font-variant-numeric: tabular-
 #calDots { display: flex; gap: 8px; justify-content: center; min-height: 20px; }
 #calDots i { width: 14px; height: 14px; border-radius: 50%; background: rgba(255,255,255,0.15); }
 #calDots i.on { background: #ff4fa3; box-shadow: 0 0 10px #ff4fa3; }
+#calLight { width: 84px; height: 84px; border-radius: 50%; background: rgba(255,210,122,0.12); border: 2px solid rgba(255,210,122,0.5); }
+#calLight.on { background: #ffd27a; box-shadow: 0 0 40px #ffd27a; }
+#calib { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 #calDots i.tap { background: #6bffb0; }
 
 #bassNote {

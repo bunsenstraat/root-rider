@@ -5,6 +5,7 @@ import { Song } from './song.js';
 import { Conductor } from './conductor.js';
 import { Game } from './game.js';
 import { Extras } from './extras.js';
+import { Sparkle } from './sparkle.js';
 import { World } from './scene.js';
 import { LEVELS, SECTIONS, describeStep, fromV4, fromV5, fromV6 } from './stages.js';
 import { Progress, partNames, partOf } from './progress.js';
@@ -70,6 +71,7 @@ const startLevel = () => (forcedLevel !== null ? forcedLevel : progress.resume);
 
 // ── STATE ──
 const world = new World($('view'));
+let sparkle = null;
 let state = 'title'; // title | loading | playing | paused | over | calib
 let song = null, conductor = null, game = null;
 let shownKey = null;
@@ -305,6 +307,7 @@ async function startRide(stageIdx, { tutorial: tut = false } = {}) {
   if (tutorial) game.energy = null;
   else game.energy.onTier = onTier;
   conductor.energy = game.energy;
+  sparkle = new Sparkle();
   song.ensure(16);
   shownKey = null;
   ccPrev = null;
@@ -358,6 +361,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 
 // ── GAME EVENTS ──
 function onEvent(type, data) {
+  if (type === 'judged') { // after the bonuses have had their say
+    const beat = conductor.heardBeat();
+    conductor.sparkles = game.energy ? sparkle.after(data.gate, data.result, {
+      beat, spb: song.spbAt(beat), lead: conductor.lead, tier: conductor.pocket ? 4 : game.energy.tier,
+      eighth: conductor.groove(data.gate.phrase).eighth, busy: !!(game.extras && game.extras.riffing),
+    }) : [];
+    return;
+  }
   if (type === 'judge') {
     const g = data.gate;
     world.judged(g, data.result, data.got);
@@ -433,6 +444,7 @@ const GEM = {
   bossa: { chip: '🌴 Bossa', dare: 'Bossa: take it and the band stops swinging!' },
   walk: { chip: '🚶 Walking', dare: 'Walking bass: find the root and your bass goes for a walk!' },
   parade: { chip: '🎺 Second line', dare: 'Second line: New Orleans is coming down the street. Join the parade!' },
+  disco: { chip: '🪩 Disco', dare: 'Disco: four on the floor. Get on the dance floor!' },
   samba: { chip: '🎉 Samba', dare: 'Samba: same tempo, twice the party!' },
   lofi: { chip: '🎧 Lo-fi', dare: 'Lo-fi: a lazy, dusty beat. Take it easy!' },
   rootless: { chip: '👻 Rootless', dare: 'Rootless: the piano drops the root. Dare to take it?' },
@@ -460,15 +472,12 @@ function onExtra(type, data) {
   if (type === 'start') {
     // Say what to do the first few times, then trust the player
     if (data.seen < 3) flashHint(data.gems.length === 1 ? GEM[data.gems[0]].dare : HOW[data.kind](), data.gems.length ? 3200 : 2600);
-    else if (data.clam && (settings.met.clam || 0) < 3) flashHint('Mind the clam!');
-    if (data.clam) settings.met.clam = (settings.met.clam || 0) + 1;
     return;
   }
   if (type === 'pocket') { conductor.pocket = true; popBonus('In the pocket!', true); }
   else if (type === 'riff') popBonus('Riff!');
   else if (type === 'beam') popBonus('Backbeat!');
   else if (type === 'gem') popBonus(GEM[data.gem].chip, true);
-  else if (type === 'clam') popBonus('Clam!');
   updateHud();
 }
 
@@ -710,8 +719,9 @@ function showResults() {
 const SWIPE = 34;
 let ptr = null;
 const hop = () => { if (game && game.extras) game.extras.hop(); };
+// The calibration screen lies on top of the road, so it listens for itself
+$('calib').addEventListener('pointerdown', e => { if (state === 'calib' && !e.target.closest('button')) calTap(e); });
 $('touch').addEventListener('pointerdown', e => {
-  if (state === 'calib') { calTap(); return; }
   if (state !== 'playing' || !game) return;
   ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, at: performance.now(), moved: false, hopped: false };
   $('touch').setPointerCapture(e.pointerId);
@@ -759,7 +769,7 @@ onPress($('pauseBtn'), pause);
 onPress($('keysBtn'), toggleKeys);
 
 document.addEventListener('keydown', e => {
-  if (state === 'calib' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); calTap(); return; }
+  if (state === 'calib' && (e.code === 'Space' || e.code === 'Enter')) { if (e.target.tagName === 'BUTTON' && !cal.phase) return; e.preventDefault(); if (!e.repeat) calTap(e); return; }
   if (state === 'title' && (e.code === 'Space' || e.code === 'Enter') && document.activeElement === document.body) {
     e.preventDefault(); startRide(startLevel()); return;
   }
@@ -776,49 +786,75 @@ document.addEventListener('keydown', e => {
 });
 
 // ── CALIBRATION ──
-// 16 clicks at 100 bpm; the first four are a count-in. The median gap
-// between your taps and the clicks is how far behind the reported audio
-// clock you actually hear (Bluetooth, slow outputs) plus your own habit.
-const cal = { t0: 0, spb: 0.6, n: 16, offsets: [], running: false };
+// Clicks at 80 bpm; the first four are a count-in, then you tap along with
+// twelve. The median gap between your taps and the clicks is how far behind
+// the reported audio clock you actually hear (Bluetooth, slow outputs) plus
+// your own habit. Afterwards the clicks go on with a light that uses the
+// result, so you can see for yourself whether it's right.
+const cal = { spb: 0.75, countIn: 4, taps: 12, check: 24, from: -0.2, to: 0.5, t0: 0, next: 0, offsets: [], phase: null, timer: null };
+const offsetText = s => (Math.abs(s) < 0.02 ? 'You hear it right on time' : `You hear it about ${Math.round(Math.abs(s) * 1000)} ms ${s > 0 ? 'late' : 'early'}`);
 function openCalib() {
   state = 'calib';
-  $('calMsg').textContent = settings.calib ? `Current offset: ${Math.round(settings.calib * 1000)} ms` : '';
-  $('calDots').innerHTML = Array.from({ length: 12 }, () => '<i></i>').join('');
+  calStop();
+  $('calMsg').textContent = settings.calib ? `${offsetText(settings.calib)}: the game allows for that. Other headphones? Do it again.` : '';
+  $('calDots').innerHTML = Array.from({ length: cal.taps }, () => '<i></i>').join('');
   show('calib');
+}
+function calStop() {
+  clearInterval(cal.timer);
+  cal.phase = null;
+  $('calLight').classList.add('hidden');
+  $('calStart').textContent = 'Start';
 }
 $('calStart').onclick = async e => {
   e.stopPropagation();
+  $('calStart').blur(); // or Space would press it again
+  openCalib();
   await audio.init();
   await audio.ready;
-  cal.offsets = [];
-  cal.t0 = audio.now + 0.5;
-  cal.running = true;
-  for (let k = 0; k < cal.n; k++) audio.drum(k < 4 ? 'clickHi' : 'click', cal.t0 + k * cal.spb, 0.8);
+  if (state !== 'calib' || cal.phase) return;
+  Object.assign(cal, { offsets: [], t0: audio.now + 0.5, next: 0, phase: 'tap' });
+  cal.timer = setInterval(calTick, 25);
   $('calMsg').textContent = 'Listen for four, then tap along…';
-  setTimeout(finishCalib, (cal.n * cal.spb + 1) * 1000);
+  $('calStart').textContent = 'Start again';
 };
-$('calDone').onclick = e => { e.stopPropagation(); cal.running = false; toTitle(); };
-function calTap() {
-  if (!cal.running) return;
-  const heard = audio.heardTime();
-  const k = Math.round((heard - cal.t0) / cal.spb);
-  if (k < 4 || k >= cal.n) return;
-  const off = heard - (cal.t0 + k * cal.spb);
-  if (Math.abs(off) < 0.25) {
-    cal.offsets.push(off);
-    const dot = $('calDots').children[k - 4];
-    if (dot) dot.classList.add('tap');
+$('calDone').onclick = e => { e.stopPropagation(); calStop(); toTitle(); };
+function calTick() {
+  const all = cal.countIn + cal.taps;
+  // A little at a time, so it stops when you do
+  while (cal.next < all + cal.check && cal.t0 + cal.next * cal.spb < audio.now + 0.2) {
+    audio.drum(cal.next < cal.countIn ? 'clickHi' : 'click', cal.t0 + cal.next * cal.spb, 0.8);
+    cal.next++;
+  }
+  const heard = audio.heardTime() - cal.t0;
+  if (cal.phase === 'tap' && heard > (all - 1) * cal.spb + cal.to) finishCalib();
+  if (cal.phase === 'check') {
+    const at = (heard - settings.calib) / cal.spb;
+    $('calLight').classList.toggle('on', at - Math.floor(at) < 0.2);
+    if (at > all + cal.check) { calStop(); $('calStart').textContent = 'Start again'; }
   }
 }
+function calTap(e) {
+  if (cal.phase !== 'tap') return;
+  // When the finger came down, not when we got round to it
+  const waited = Math.max(0, Math.min(0.1, (performance.now() - e.timeStamp) / 1000));
+  const heard = audio.heardTime() - waited - cal.t0;
+  const k = Math.floor((heard - cal.from) / cal.spb), off = heard - k * cal.spb;
+  if (k < cal.countIn || k >= cal.countIn + cal.taps || off > cal.to) return;
+  cal.offsets[k - cal.countIn] = off;
+  $('calDots').children[k - cal.countIn].classList.add('tap');
+}
 function finishCalib() {
-  if (!cal.running) return;
-  cal.running = false;
-  if (cal.offsets.length < 6) { $('calMsg').textContent = 'Not enough taps — try again.'; return; }
-  const s = cal.offsets.slice().sort((a, b) => a - b);
-  const med = s[Math.floor(s.length / 2)];
-  settings.calib = Math.max(-0.2, Math.min(0.3, med));
+  const mid = l => l.sort((a, b) => a - b)[Math.floor(l.length / 2)];
+  const taps = cal.offsets.filter(x => x !== undefined), off = mid(taps.slice());
+  const again = msg => { calStop(); $('calMsg').textContent = msg; $('calStart').textContent = 'Try again'; };
+  if (taps.length < 7) return again('Not enough taps. Try again?');
+  if (mid(taps.map(x => Math.abs(x - off))) > 0.06) return again('Your taps were a bit all over the place, so nothing was changed. Try again?');
+  settings.calib = off;
   saveSettings();
-  $('calMsg').textContent = `Your taps land ${Math.round(med * 1000)} ms ${med >= 0 ? 'after' : 'before'} the click. Saved.`;
+  cal.phase = 'check';
+  $('calLight').classList.remove('hidden');
+  $('calMsg').textContent = `${offsetText(off)}. Saved! Now watch: does the light flash with the click? Then it's right.`;
 }
 
 // ── FRAME LOOP ──
@@ -835,6 +871,7 @@ function frame(now) {
     lanes = game.lanes;
     deg = game.deg;
     for (const b of conductor.takeHeardBass()) showBassNote(b);
+    for (const { midi } of conductor.takeHeardGlints()) world.arcade.event('glint', { midi });
     if (tutorial) updateCaption(beat);
     const up = gates.find(g => g.beat >= beat - 0.25);
     const phrase = song.phraseAt(beat);

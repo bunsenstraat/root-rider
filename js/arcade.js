@@ -1,15 +1,16 @@
-// Root Rider — how the arcade bits look: sparks, clams, beams, gems, and
+// Root Rider — how the arcade bits look: sparks, beams, gems, and
 // what the world does when you're in the pocket. Reads the state in
 // extras.js; everything sits at its beat on the road, like the gates.
 
 import * as THREE from '../vendor/three.module.min.js';
 
-const GOLD = new THREE.Color(0xffd27a), RED = new THREE.Color(0xff3b5c), CYAN = new THREE.Color(0x7de8ff);
+const GOLD = new THREE.Color(0xffd27a), CYAN = new THREE.Color(0x7de8ff);
 export const GEM_LOOK = {
   double: { name: '2× TIME', color: 0xff8a3c, css: '#ffb27a' },
   bossa: { name: 'BOSSA', color: 0x3dff9a, css: '#8dffc2' },
   walk: { name: 'WALKING', color: 0xffc85a, css: '#ffdf9a' },
   parade: { name: '2nd LINE', color: 0xc05cff, css: '#e2b0ff' },
+  disco: { name: 'DISCO', color: 0xff6be0, css: '#ffb8f0' },
   samba: { name: 'SAMBA', color: 0xff5fb8, css: '#ffa3d6' },
   lofi: { name: 'LO-FI', color: 0x7c9cff, css: '#b6c6ff' },
   rootless: { name: 'ROOTLESS', color: 0xa988ff, css: '#cdb8ff' },
@@ -27,8 +28,8 @@ export class Arcade {
     this.pocket = 0; // eased 0–1
     this.energy = 0; // eased 0–1 (energy.js)
     this.live = new Map(); // item → its mesh
-    this.pools = { spark: [], clam: [], beam: [], gem: [] };
-    this.mood = { bossa: 0, walk: 0, parade: 0, samba: 0, lofi: 0 }; // eased: the style's scenery
+    this.pools = { spark: [], beam: [], gem: [] };
+    this.mood = { bossa: 0, walk: 0, parade: 0, disco: 0, samba: 0, lofi: 0 }; // eased: the style's scenery
     this.rush = 0; // eased: double time
     this.halo = this.haloTexture();
     this.buildOrbiter();
@@ -40,6 +41,9 @@ export class Arcade {
     this.buildCorona();
     this.buildStreaks();
     this.buildLights();
+    this.buildSummer();
+    this.buildBall();
+    this.buildGlints();
   }
 
   haloTexture() {
@@ -67,22 +71,6 @@ export class Arcade {
     const ring2 = new THREE.Mesh(ring.geometry, ring.material);
     g.add(core, ring, ring2, this.haloSprite(GOLD, 2.6));
     g.userData = { core, ring, ring2 };
-    return g;
-  }
-  // An actual clam: two shells that snap on the beat, a pearl inside
-  makeClam() {
-    const g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ color: 0xff4f6e, emissive: 0x7a1026, roughness: 0.4, metalness: 0.2, side: THREE.DoubleSide, flatShading: true });
-    const shell = new THREE.SphereGeometry(0.72, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2);
-    const top = new THREE.Group(), bottom = new THREE.Mesh(shell, mat), lid = new THREE.Mesh(shell, mat);
-    bottom.scale.set(1, -0.5, 0.85);
-    lid.scale.set(1, 0.55, 0.85);
-    top.position.z = -0.55;
-    lid.position.z = 0.55;
-    top.add(lid);
-    const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe6ec }));
-    g.add(bottom, top, pearl, this.haloSprite(RED, 2.8));
-    g.userData = { top };
     return g;
   }
   makeBeam() {
@@ -226,6 +214,133 @@ export class Arcade {
     for (let i = 0; i < n; i++) this.confetti.setColorAt(i, colours[i % colours.length]);
   }
 
+  // Summer: hills behind the fields, trees along the way that come up with
+  // the sun, a few clouds
+  buildSummer() {
+    const R = Math.random, ball = new THREE.SphereGeometry(1, 24, 12);
+    this.hills = [[-250, 150, 34], [-95, 120, 20], [40, 170, 24], [190, 130, 30], [320, 150, 38], [-400, 170, 42]].map(([x, w, h], i) => {
+      const m = new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ color: [0x7fbf6a, 0x93cc74, 0x86c56e][i % 3], fog: false }));
+      m.scale.set(w, h, 40);
+      this.scene.add(m);
+      return { m, x, h, z: -350 - (i % 3) * 14 };
+    });
+    const n = 34, leaf = new THREE.IcosahedronGeometry(1, 1), stem = new THREE.CylinderGeometry(0.16, 0.24, 1, 6);
+    this.crowns = new THREE.InstancedMesh(leaf, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), n);
+    this.stems = new THREE.InstancedMesh(stem, new THREE.MeshLambertMaterial({ color: 0x8a5a3a }), n);
+    this.crowns.frustumCulled = this.stems.frustumCulled = false;
+    this.scene.add(this.crowns, this.stems);
+    this.trees = Array.from({ length: n }, (_, i) => ({ side: i % 2 ? 1 : -1, x: 6 + R() * R() * 60, z: (i + R()) * 200 / n, r: 1.5 + R() * 1.6, h: 1.6 + R() * 2 }));
+    const greens = [0x3f9a3a, 0x58b04a, 0x2f8547, 0x7cc04f].map(c => new THREE.Color(c));
+    this.trees.forEach((t, i) => this.crowns.setColorAt(i, greens[i % greens.length]));
+    this.clouds = [[-190, 150, 60], [-60, 205, 46], [150, 175, 66], [280, 130, 54], [-330, 200, 62]].map(([x, y, size]) => {
+      const g = new THREE.Group();
+      for (const [dx, dy, s] of [[-0.7, 0, 0.9], [0, 0.18, 1.25], [0.75, -0.02, 0.95]]) {
+        const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.halo, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+        p.position.set(dx * size, dy * size, 0);
+        p.scale.set(s * size * 1.7, s * size, 1);
+        p.renderOrder = -8.5;
+        g.add(p);
+      }
+      this.scene.add(g);
+      return { g, x, y };
+    });
+  }
+  updateSummer() {
+    const w = this.world, d = w.day, on = d > 0.01, z0 = w.bike.position.z;
+    this.crowns.visible = this.stems.visible = on;
+    for (const { m, x, h, z } of this.hills) { m.visible = on; m.position.set(x, -h * 1.3 * (1 - d) - 2, z0 + z); }
+    this.clouds.forEach(({ g, x, y }, i) => {
+      g.visible = on;
+      g.position.set(x + (calm ? 0 : Math.sin(this.time * 0.02 + i) * 40), y, z0 - 440);
+      for (const p of g.children) p.material.opacity = d * 0.75;
+    });
+    if (!on) return;
+    const m = this.treeMat || (this.treeMat = new THREE.Matrix4()), sway = calm ? 0 : 0.03 * w.pulse;
+    this.trees.forEach((t, i) => {
+      const z = z0 + 12 - 200 + (((t.z - z0) % 200) + 200) % 200, x = t.side * (w.roadHalf + t.x), r = t.r * d;
+      this.stems.setMatrixAt(i, m.makeScale(d, t.h * d, d).setPosition(x, t.h * d / 2, z));
+      this.crowns.setMatrixAt(i, m.makeScale(r * (1 + sway), r * (1.1 - sway), r * (1 + sway)).setPosition(x, t.h * d + r * 0.8, z));
+    });
+    this.crowns.instanceMatrix.needsUpdate = this.stems.instanceMatrix.needsUpdate = true;
+  }
+
+  // Disco: a mirror ball over the road, throwing spots of light around
+  buildBall() {
+    const geo = new THREE.SphereGeometry(3.1, 22, 14).toNonIndexed(), n = geo.attributes.position.count, col = new Float32Array(n * 3), c = new THREE.Color();
+    for (let i = 0; i < n; i += 6) { // facet by facet
+      const v = 0.25 + Math.random() * 0.75;
+      c.setHSL(0.72 + Math.random() * 0.2, 0.35, v * 0.8);
+      for (let k = 0; k < 6 && i + k < n; k++) c.toArray(col, (i + k) * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    this.ball = new THREE.Group();
+    this.ballMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+    const string = new THREE.Mesh(new THREE.BoxGeometry(0.08, 60, 0.08), new THREE.MeshBasicMaterial({ color: 0x9a8fc8, fog: false }));
+    string.position.y = 33;
+    this.ball.add(this.ballMesh, string);
+    this.flares = Array.from({ length: 5 }, () => { const s = this.haloSprite(0xffffff, 1.6, false); this.ball.add(s); return s; });
+    this.scene.add(this.ball);
+    const spot = new THREE.CircleGeometry(1, 16);
+    spot.rotateX(-Math.PI / 2);
+    this.spots = new THREE.InstancedMesh(spot, glow(0xffffff, 0), 46);
+    this.spots.frustumCulled = false;
+    const colours = [0xff5fd0, 0x5fd0ff, 0xffd75f, 0x8f7bff, 0xffffff].map(x => new THREE.Color(x));
+    for (let i = 0; i < 46; i++) this.spots.setColorAt(i, colours[i % 5]);
+    this.scene.add(this.spots);
+  }
+  updateBall() {
+    const on = this.mood.disco, w = this.world, z = w.bike.position.z, turn = calm ? 0 : this.time * 0.5;
+    this.ball.visible = this.spots.visible = on > 0.02;
+    if (!this.ball.visible) return;
+    const tall = w.camera.aspect < 1;
+    this.ball.position.set(w.camX + (tall ? 5.5 : 15), (tall ? 19.5 : 12) + 14 * (1 - on), z - 22);
+    this.ballMesh.rotation.y = turn * 1.6;
+    this.flares.forEach((s, i) => {
+      const a = turn * 3 + i * 2.4, y = Math.sin(i * 1.9) * 2;
+      s.position.set(Math.cos(a) * 2.4, y, 2.4);
+      s.material.opacity = on * Math.max(0, Math.sin(a)) * (0.5 + 0.5 * w.pulse);
+    });
+    const m = this.spotMat || (this.spotMat = new THREE.Matrix4());
+    for (let i = 0; i < 46; i++) { // in rings around you, turning with the ball
+      const ring = i % 4, a = turn * (ring % 2 ? 0.8 : 0.6) + i * 2.39996, r = 8 + ring * 11, s = 0.5 + ring * 0.35;
+      this.spots.setMatrixAt(i, m.makeScale(s, 1, s * 1.5).setPosition(Math.cos(a) * r, 0.05, z - 16 + Math.sin(a) * r));
+    }
+    this.spots.instanceMatrix.needsUpdate = true;
+    this.spots.material.opacity = on * (0.22 + 0.3 * w.pulse);
+  }
+
+  // A sparkle of harmony: a star lights up over the road, higher for a higher note
+  buildGlints() {
+    this.glints = Array.from({ length: 8 }, () => {
+      const g = new THREE.Group(), halo = this.haloSprite(GOLD, 3.4, false), ray = glow(0xfff3d0);
+      ray.fog = false;
+      const a = new THREE.Mesh(new THREE.OctahedronGeometry(1), ray), b = new THREE.Mesh(a.geometry, ray);
+      a.scale.set(0.09, 1.3, 0.09);
+      b.scale.set(1.3, 0.09, 0.09);
+      g.add(halo, a, b);
+      g.visible = false;
+      this.scene.add(g);
+      return { g, halo, ray, at: -9, x: 0, y: 0 };
+    });
+    this.nextGlint = 0;
+  }
+  glint(midi) {
+    const s = this.glints[this.nextGlint++ % this.glints.length], side = this.nextGlint % 2 ? 1 : -1;
+    Object.assign(s, { at: this.time, x: side * (this.world.roadHalf + 1.5 + Math.random() * 2.5), y: 2.5 + (midi - 74) * 0.32 });
+  }
+  updateGlints() {
+    const w = this.world;
+    for (const s of this.glints) {
+      const t = (this.time - s.at) / 1.1;
+      s.g.visible = t < 1;
+      if (t >= 1) continue;
+      s.g.position.set(s.x, s.y + t * 0.8, w.bike.position.z - 20);
+      s.g.scale.setScalar(Math.min(1, t * 12) * (1 - t * 0.5));
+      s.ray.opacity = s.halo.material.opacity = (1 - t) * (1 - t);
+      if (!calm) s.g.rotation.z = t * 0.6;
+    }
+  }
+
   // Rays behind the sun: how charged it is, and the pocket
   buildCorona() {
     this.coronaMat = new THREE.ShaderMaterial({
@@ -275,7 +390,7 @@ export class Arcade {
     });
   }
   updateLights(beat) {
-    const w = this.world, on = this.above(0.55), z = w.sunMesh.position.z + 20;
+    const w = this.world, on = this.above(0.55) * (1 - w.day), z = w.sunMesh.position.z + 20;
     this.lights.forEach(({ m, x, side }, i) => {
       m.visible = on > 0.01;
       if (!m.visible) return;
@@ -295,9 +410,9 @@ export class Arcade {
     const w = this.world;
     const at = data.item ? new THREE.Vector3(data.item.type === 'beam' ? w.bikeX : this.x(data.item), 1.1, -data.item.beat * this.D) : null;
     if (type === 'spark') w.burst(at, GOLD, 16, 4);
+    else if (type === 'glint') this.glint(data.midi);
     else if (type === 'riff') { w.burst(at, GOLD, 40, 8); w.bassPulse('home'); }
     else if (type === 'beam') { for (let k = -2; k <= 2; k++) w.burst(new THREE.Vector3(k * w.roadHalf / 2.5, 0.7, at.z), CYAN, 12, 5); }
-    else if (type === 'clam') { w.burst(at, RED, 22, 4); w.shake = Math.max(w.shake, 0.35); }
     else if (type === 'hop') { this.hopAt = this.time; this.roll = this.pocket > 0.5 && !calm ? 1 : 0; }
     else if (type === 'gem') { const c = new THREE.Color(GEM_LOOK[data.gem].color); w.burst(at, c, 70, 9); w.burst(at, new THREE.Color(0xffffff), 20, 5); }
     else if (type === 'tier') { for (let k = -1; k <= 1; k += 2) w.burst(new THREE.Vector3(k * w.roadHalf, 0.8, w.bike.position.z - 8), w.color, 14 + 10 * data.tier, 5 + data.tier); }
@@ -338,6 +453,9 @@ export class Arcade {
     this.updateEffect(dt, beat, effect);
     this.updateStreaks(dt);
     this.updateLights(Math.max(0, beat));
+    this.updateSummer();
+    this.updateBall();
+    this.updateGlints();
   }
 
   updateItems(dt, beat, active) {
@@ -353,7 +471,7 @@ export class Arcade {
       let m = this.live.get(it);
       if (!m) {
         m = this.pools[it.type].pop();
-        if (!m) { m = this[{ spark: 'makeSpark', clam: 'makeClam', beam: 'makeBeam', gem: 'makeGem' }[it.type]](); this.scene.add(m); }
+        if (!m) { m = this[{ spark: 'makeSpark', beam: 'makeBeam', gem: 'makeGem' }[it.type]](); this.scene.add(m); }
         m.visible = true;
         if (it.type === 'gem') this.dressGem(m, it.gem);
         m.userData.born = this.time;
@@ -378,10 +496,6 @@ export class Arcade {
         d.crystal.rotation.y = this.time * 1.8;
         d.shaft.material.opacity = 0.08 + w.pulse * 0.12;
         d.label.material.opacity = fade;
-      } else if (it.type === 'clam') {
-        m.position.y = 0.75;
-        m.scale.setScalar(Math.max(0.01, pop * fade * 1.1));
-        d.top.rotation.x = -0.15 - 0.75 * (1 - w.pulse); // snaps shut on the beat
       } else {
         const half = w.roadHalf * Math.max(0.01, Math.min(1, age));
         d.core.scale.y = d.sheath.scale.y = half * 2;

@@ -141,6 +141,8 @@ class Audio {
       tomHi: () => this.renderTone(sr, 0.45, [[158, 1], [251, 0.4], [340, 0.15]], 0.32),
       tomLo: () => this.renderTone(sr, 0.55, [[104, 1], [166, 0.4], [229, 0.15]], 0.42),
       snap: () => this.renderSnap(sr),
+      openHat: () => this.renderHiss(sr, 0.3, 'highpass', 6800, 0.24),
+      clap: () => this.renderClap(sr),
     };
     for (const [k, f] of Object.entries(drumJobs)) this.drums[k] = await f();
     const order = [...SAMPLE_ANCHORS].sort((a, b) => Math.abs(a - 60) - Math.abs(b - 60));
@@ -170,18 +172,6 @@ class Audio {
       o.connect(g); g.connect(this.pianoBus);
       o.start(when); o.stop(when + ring + 0.02);
     }
-  }
-
-  // A clam: a dull little "bwup", no pitch to confuse the ear with
-  clam(when) {
-    const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(190, when);
-    o.frequency.exponentialRampToValueAtTime(60, when + 0.16);
-    g.gain.setValueAtTime(0.25, when);
-    g.gain.exponentialRampToValueAtTime(0.001, when + 0.18);
-    o.connect(g); g.connect(this.drumBus);
-    o.start(when); o.stop(when + 0.2);
   }
 
   makeImpulse(seconds) {
@@ -455,6 +445,20 @@ class Audio {
     });
   }
 
+  // Hands: three quick bursts, then the room
+  renderClap(sr) {
+    return this.offline(0.3, sr, oac => {
+      for (const [at, a, len] of [[0, 0.8, 0.012], [0.011, 0.7, 0.012], [0.023, 1, 0.16]]) {
+        const n = this.noiseSource(oac, 0.28), bp = oac.createBiquadFilter(), g = oac.createGain();
+        bp.type = 'bandpass'; bp.frequency.value = 1250; bp.Q.value = 1.1;
+        g.gain.setValueAtTime(0, 0);
+        g.gain.setValueAtTime(a, at);
+        g.gain.exponentialRampToValueAtTime(0.001, at + len);
+        n.connect(bp); bp.connect(g); g.connect(oac.destination);
+        n.start(0);
+      }
+    });
+  }
   // A few people snapping their fingers, not quite together
   renderSnap(sr) {
     return this.offline(0.16, sr, oac => {

@@ -57,15 +57,15 @@ Little arcade moments in the gaps of the music, to make you switch and
 switch back (`js/extras.js`, looks in `js/arcade.js`):
 
 - **Sparks:** a trail to fly through; each one plays a note of the chord
-  you're in, the whole trail is a *riff*. Later there are **clams** (wrong
-  notes) where you'd end up by not steering.
+  you're in, the whole trail is a *riff*.
 - **Beams** on beats 2 and 4: hop them in time and you hit the snare.
 - **Gems** are a dare: steer into one and the band changes from the next
   progression, then goes back by itself. *Double time*: one progression at
   twice the tempo (×2). A style, at the same tempo, for two: *bossa*,
   *walking* (in four; your bass walks the chord while you're in its lane,
   in any other lane you hear that lane's root), *second line*
-  (a New Orleans street parade), *samba* or *lo-fi*. *Rootless* (×1.5) and *guide tones only*,
+  (a New Orleans street parade), *disco* (four on the floor, a bass in octaves,
+  a mirror ball), *samba* or *lo-fi*. *Rootless* (×1.5) and *guide tones only*,
   just the 3rd and 7th (×2), for two. Sometimes there are two to choose
   from. The coach ignores the hard ones.
 
@@ -84,6 +84,16 @@ and drum fills before new progressions; then crashes and searchlights. At
 full energy you're **in the pocket**: four bars of double points. Changes
 come on the bar line, fills stay clear of the piano's call, and the coach
 doesn't look at any of it.
+
+The scene goes along too: night at first, dawn when it goes well, and in the
+end a summer's day with green fields and a blue sky. Lo-fi and disco keep it
+dark.
+
+**Sparkles of harmony** (`js/sparkle.js`): after a root you got right, a few
+chimes pick out the colour of that chord: its 3rd and 7th first, then the 5th,
+never the root (that's yours) and never a note from outside the chord. The
+same little figure moves through a progression, always over before the piano
+calls the next chord. More notes as it goes better and further up the ladder.
 
 ### It grows with you
 
@@ -190,7 +200,8 @@ only *reacts* fares on each rung: fine up to Night Shift; to stay in
   P / Esc pauses.
 - **Calibrate** (title screen) once per device/headphones: tap along to clicks.
   It measures how late you actually hear audio (Bluetooth!) and shifts the
-  judging and the visuals to match.
+  judging and the visuals to match. Afterwards a light flashes with the click
+  as the game now thinks you hear it, so you can see whether it's right.
 
 iPhone tip: Web Audio follows the ringer switch — if it's silent, flip it.
 
@@ -231,6 +242,7 @@ npm test
 - `js/song.js` — the chart, generated a few phrases ahead, all in beats with a
   tempo map. Each chord has a *call* (piano first plays it), a *gate*
   (downbeat where the bass must be on the root) and an *end*.
+- `js/sparkle.js` — which chimes follow a root you got right.
 - `js/grooves.js` — each style's drums, bass line and piano rhythm.
 - `js/conductor.js` — lookahead scheduler on the audio clock: everything,
   the bass included, is scheduled 150 ms ahead, so a busy phone can't make

@@ -110,6 +110,28 @@ export const GROOVES = {
     },
   },
 
+  // Disco: four on the floor, the open hat in between, claps on 2 and 4, and
+  // a bass that jumps octaves. Below 80 that would be a slow shuffle home, so
+  // the drums play it twice as fast.
+  disco: {
+    eighth: 1 / 2, touch: 1.02, bpm: [62, 138],
+    comp: bar => (bar % 2 ? [[0.5, 0.52], [1.5, 0.5], [3, 0.55]] : [[0, 0.62], [1.5, 0.52], [2.5, 0.55]]),
+    bass: () => [0, 1, 2, 3].flatMap(b => [[b, 'root'], [b + 1 / 2, 'octave']]),
+    drums(n, hit, { pocket, bpm }) {
+      const b = n % 4;
+      if (bpm < 80) {
+        hit('kick', 0, 0.54); hit('kick', 1 / 2, 0.44); hit('clap', 1 / 2, 0.28, -0.1);
+        for (const at of [1 / 4, 3 / 4]) hit('openHat', at, 0.17, 0.25);
+      } else {
+        hit('kick', 0, 0.56);
+        if (b % 2) { hit('clap', 0, 0.32, -0.1); hit('snare', 0, 0.12); }
+        hit('hat', 1 / 4, 0.1, 0.25); hit('openHat', 1 / 2, 0.22, 0.25); hit('hat', 3 / 4, 0.12, 0.25);
+      }
+      hit('hat', 0, 0.12, 0.25);
+      if (pocket) { hit('tambourine', 1 / 2, 0.22, -0.3); if (b === 3) hit('tomHi', 3 / 4, 0.24, -0.2); }
+    },
+  },
+
   // A dusty, lazy beat. Above 104 the backbeat goes to half time, or it
   // stops being lazy
   lofi: {

@@ -15,6 +15,12 @@ const AHEAD = 28;     // beats of road with gates on it
 const FOG = new THREE.Color(0x1a0b33);
 
 export const keyColor = key => new THREE.Color().setHSL(((key * 7) % 12) / 12, 0.85, 0.6);
+// Shaders here write the screen's own colours: no conversion
+const raw = hex => new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace);
+// Night and a summer's day. The better it goes, the further it is (this.day)
+const NIGHT = { top: new THREE.Color(0x03020a), horizon: FOG, glow: new THREE.Color(0x6a1f6e), fog: FOG, city: new THREE.Color(0x07040f), up: new THREE.Color(0x8a7bff), down: new THREE.Color(0x220a33) };
+const DAY = { top: raw(0x1f7fe0), horizon: raw(0xaedcf7), glow: raw(0x000000), fog: new THREE.Color(0xaedcf7), city: new THREE.Color(0x7fa3cc), up: new THREE.Color(0xe6f4ff), down: new THREE.Color(0x5a8a3a) };
+const DAWN = raw(0xff7a3c);
 const laneX = (i, n) => (i - (n - 1) / 2) * W;
 
 export class World {
@@ -36,6 +42,7 @@ export class World {
     this.pulse = 0;
     this.beat = 0;
     this.camDist = 9;
+    this.day = 0; // 0 night, 1 a summer's day
 
     this.buildLights();
     this.buildSky();
@@ -54,7 +61,7 @@ export class World {
 
   // ── BUILD ──
   buildLights() {
-    this.scene.add(new THREE.HemisphereLight(0x8a7bff, 0x220a33, 1.1));
+    this.scene.add(this.hemi = new THREE.HemisphereLight(0x8a7bff, 0x220a33, 1.1));
     const d = new THREE.DirectionalLight(0xffffff, 1.6);
     d.position.set(3, 8, 6);
     this.scene.add(d);
@@ -81,14 +88,15 @@ export class World {
     // A big striped sun low on the horizon, in the key's colour
     this.sunMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, fog: false,
-      uniforms: { uColor: { value: this.color.clone() }, uPulse: { value: 0 } },
+      uniforms: { uColor: { value: this.color.clone() }, uPulse: { value: 0 }, uDay: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `uniform vec3 uColor; uniform float uPulse; varying vec2 vUv;
+      fragmentShader: `uniform vec3 uColor; uniform float uPulse, uDay; varying vec2 vUv;
         void main(){ vec2 p = vUv * 2.0 - 1.0; float r = length(p); if (r > 1.0) discard;
           float y = vUv.y; float band = step(0.5, fract(y * 9.0 + 0.25)) + step(0.55, y);
-          if (y < 0.55 && band < 0.5 && fract(y * 9.0) > 0.3 + y * 0.6) discard;
+          if (y < 0.55 && band < 0.5 && fract(y * 9.0) > 0.3 + y * 0.6 + uDay * 1.2) discard;
           vec3 hot = vec3(1.0, 0.85, 0.5);
           vec3 c = mix(uColor * 1.1, hot, smoothstep(0.1, 1.0, y));
+          c = mix(c, vec3(1.0, 0.93, 0.6), uDay * 0.9);
           float a = smoothstep(1.0, 0.96, r);
           gl_FragColor = vec4(c * (0.9 + uPulse * 0.25), a); }`,
     });
@@ -129,6 +137,28 @@ export class World {
     this.scene.add(this.stars);
   }
 
+  // The better it goes, the further the sun is up: night, dawn, summer. It
+  // takes its time, both ways. Lo-fi's rain and the disco keep the lights off
+  updateDay(dt) {
+    const { mood, energy } = this.arcade, x = Math.max(0, Math.min(1, (energy - 0.42) / 0.5));
+    const want = x * x * (3 - 2 * x) * (1 - Math.max(mood.lofi, mood.disco));
+    this.day += (want - this.day) * (1 - Math.exp(-dt * (want > this.day ? 0.5 : 0.9)));
+    const d = this.day < 0.002 ? 0 : this.day, dawn = 4 * d * (1 - d);
+    const mix = (to, key) => to.lerpColors(NIGHT[key], DAY[key], d);
+    const sky = this.sky.material.uniforms, road = this.roadMat.uniforms;
+    mix(sky.uTop.value, 'top');
+    mix(sky.uHorizon.value, 'horizon').lerp(DAWN, dawn * 0.3);
+    mix(sky.uGlow.value, 'glow').lerp(DAWN, dawn * 0.5);
+    road.uFog.value.copy(sky.uHorizon.value);
+    road.uDay.value = this.sunMat.uniforms.uDay.value = d;
+    road.uFogFar.value = 175 + 200 * d;
+    mix(this.scene.fog.color, 'fog');
+    this.scene.fog.far = 175 + 35 * d;
+    mix(this.hemi.color, 'up');
+    mix(this.hemi.groundColor, 'down');
+    this.hemi.intensity = 1.1 + 0.9 * d;
+  }
+
   // The skyline breathes with the beat, and in the pocket it's an equaliser
   poseCity(beat, pocket) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion();
@@ -152,26 +182,49 @@ export class World {
         uColor: { value: this.color.clone() }, uPulse: { value: 0 }, uBarPulse: { value: 0 },
         uFog: { value: FOG.clone() }, uFogNear: { value: 50 }, uFogFar: { value: 175 },
         uBikeX: { value: 0 }, uBikeZ: { value: 0 }, uPocket: { value: 0 },
+        uDay: { value: 0 }, uDisco: { value: 0 }, uBeat: { value: 0 },
       },
       vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `
         uniform float uHalf, uW, uD, uPulse, uBarPulse, uFogNear, uFogFar, uBikeX, uBikeZ;
-        uniform float uPocket; uniform vec3 uColor, uFog; varying vec3 vW;
+        uniform float uPocket, uDay, uDisco, uBeat; uniform vec3 uColor, uFog; varying vec3 vW;
+        float hash(vec2 p){ p = mod(p, 289.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        vec3 party(float h){ return 0.5 + 0.5 * cos(6.2832 * (h + vec3(0.0, 0.33, 0.67))); }
+        // Meadows, mown in strips a bar long, with flowers near the road
+        vec3 meadow(vec2 p, float far){
+          float strip = step(0.5, fract(-p.y / uD / 8.0));
+          float roll = sin(p.x * 0.11 + p.y * 0.05) * sin(p.y * 0.023);
+          vec3 g = mix(vec3(0.27, 0.56, 0.18), vec3(0.36, 0.67, 0.24), strip * 0.55 + roll * 0.3 + 0.2);
+          vec2 cell = floor(p / 1.7), at = fract(p / 1.7) - 0.5;
+          float h = hash(cell);
+          float d = length(at - (vec2(hash(cell + 7.0), hash(cell + 13.0)) - 0.5) * 0.6);
+          vec3 petal = h < 0.12 ? vec3(1.0, 0.36, 0.3) : h < 0.24 ? vec3(1.0, 0.95, 0.9) : vec3(1.0, 0.83, 0.25);
+          return mix(g, petal, step(h, 0.36) * (1.0 - smoothstep(0.1, 0.14, d)) * (1.0 - smoothstep(20.0, 60.0, far)));
+        }
         float line(float d, float w){ return 1.0 - smoothstep(w * 0.5, w, d); }
         void main(){
           float x = vW.x; float beat = -vW.z / uD; float ax = abs(x);
           vec3 c;
+          float dist = length(vW - cameraPosition);
           if (ax > uHalf + 0.35) {
             // Ground: a dim grid, brighter on the beat
             vec2 g = abs(fract(vec2(x, vW.z) / 6.0 + 0.5) - 0.5) * 6.0;
             float gl = max(line(g.x, 0.12), line(g.y, 0.12));
             c = vec3(0.03, 0.015, 0.07) + uColor * gl * (0.18 + uPulse * 0.12);
+            if (uDay > 0.001) c = mix(c, meadow(vec2(x, vW.z), dist), uDay);
           } else {
-            c = vec3(0.05, 0.03, 0.11);
+            c = mix(vec3(0.05, 0.03, 0.11), vec3(0.17, 0.16, 0.27), uDay);
             // Lane dividers, dashed
             float p = (x + uHalf) / uW;
             float dv = abs(p - floor(p + 0.5)) * uW;
             float dash = step(0.45, fract(beat * 2.0));
+            // A dance floor: every tile its own colour, all change on the beat
+            if (uDisco > 0.001) {
+              vec2 tile = vec2(floor(p), floor(beat * 2.0));
+              vec2 in2 = abs(vec2(fract(p), fract(beat * 2.0)) - 0.5);
+              float lit = step(0.45, hash(tile + uBeat * 3.0)) * step(max(in2.x, in2.y), 0.46);
+              c += party(hash(tile + 5.0 + uBeat)) * lit * uDisco * (0.13 + 0.2 * uPulse);
+            }
             if (ax < uHalf - 0.2) c += uColor * line(dv, 0.09) * dash * 0.55;
             // Beat and bar lines
             float fb = abs(fract(beat + 0.5) - 0.5) * uD;
@@ -187,7 +240,6 @@ export class World {
           // In the pocket a rainbow runs down them, in time
           vec3 rainbow = 0.55 + 0.45 * cos(6.2832 * (beat * 0.125 + vec3(0.0, 0.33, 0.67)));
           c += mix(uColor, rainbow, uPocket * 0.85) * (line(e, 0.22) * 1.4 + exp(-e * 2.5) * 0.25) * (1.0 + uPulse * 0.5);
-          float dist = length(vW - cameraPosition);
           float f = smoothstep(uFogNear, uFogFar, dist);
           gl_FragColor = vec4(mix(c, uFog, f), 1.0);
         }`,
@@ -573,13 +625,16 @@ export class World {
     this.road.position.set(0, 0, z - 150);
     this.sky.position.copy(this.camera.position);
     this.stars.position.copy(this.camera.position);
-    this.sunMesh.position.set(0, 28, z - 470);
+    this.sunMesh.position.set(0, 28 + 44 * this.day, z - 470);
     this.sunMat.uniforms.uPulse.value = barPulse;
     this.city.position.set(0, 0, z);
     const lively = Math.max(this.arcade.pocket, 0.45 * this.arcade.above(0.42));
     this.poseCity(Math.max(0, beat), lively);
-    this.stars.material.opacity = 0.5 + 0.5 * this.arcade.energy;
-    this.city.material.color.setHex(0x07040f).lerp(this.color, lively * 0.035);
+    this.updateDay(dt);
+    this.stars.material.opacity = (0.5 + 0.5 * this.arcade.energy) * (1 - this.day);
+    this.city.material.color.lerpColors(NIGHT.city, DAY.city, this.day).lerp(this.color, lively * 0.035);
+    ru.uDisco.value = this.arcade.mood.disco;
+    ru.uBeat.value = Math.max(0, Math.floor(beat));
     ru.uPocket.value = this.arcade.pocket;
 
     // Pillars: one pair per bar, from just behind you to far ahead

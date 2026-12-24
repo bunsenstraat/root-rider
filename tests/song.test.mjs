@@ -468,13 +468,13 @@ test('saved levels land in the same place on the slower ladder', () => {
 });
 
 // Ride a song in simulated time with the real game and bonuses
-async function arcadeRide(level, seed, beats, { steer = true, seen = { sparks: 9, beam: 9, 'gem:bossa': 9, 'gem:walk': 9, 'gem:parade': 9, 'gem:samba': 9, 'gem:lofi': 9, 'gem:double': 9, 'gem:rootless': 9, 'gem:guide': 9 }, bot = 'perfect', watch = () => {} } = {}) {
+async function arcadeRide(level, seed, beats, { steer = true, seen = { sparks: 9, beam: 9, 'gem:bossa': 9, 'gem:walk': 9, 'gem:parade': 9, 'gem:disco': 9, 'gem:samba': 9, 'gem:lofi': 9, 'gem:double': 9, 'gem:rootless': 9, 'gem:guide': 9 }, bot = 'perfect', watch = () => {} } = {}) {
   const { Game } = await import('../js/game.js');
   const { Extras } = await import('../js/extras.js');
   const song = new Song({ startStage: level, rng: seeded(seed) });
   let now = 0;
   const log = [];
-  const conductor = { heardBeat: () => now, onLaneChange() {}, due: b => b - now < 0.05, chime(m) { log.push(['chime', now, m]); }, crack() { log.push(['crack', now]); }, clam() { log.push(['clam', now]); },
+  const conductor = { heardBeat: () => now, onLaneChange() {}, due: b => b - now < 0.05, chime(m) { log.push(['chime', now, m]); }, crack() { log.push(['crack', now]); },
     applyEffect(k) { const at = l => { const i = l.findIndex(e => e.beat >= now + 1); return i < 0 ? l.length : i; }; song.rewind(now + 2, at(song.comp), at(song.bass)); song.grant(k); song.ensure(now + 32); } };
   const game = new Game({ song, conductor, bot: steer ? 'perfect' : null });
   game.extras = new Extras({ song, game, conductor, rng: seeded(seed + 1), seen: { ...seen }, bot, onEvent: (t, d) => log.push([t, now, d]) });
@@ -491,7 +491,6 @@ async function arcadeRide(level, seed, beats, { steer = true, seen = { sparks: 9
 
 test('bonuses stay in the gaps: on a beat, after a root, over before the next call', async () => {
   const kinds = new Set();
-  let clams = 0;
   for (const [level, seed] of [[4, 3], [8, 5], [22, 7], [36, 9], [60, 11], [90, 13], [140, 15]]) {
     const { starts, game } = await arcadeRide(level, seed, 260);
     assert.ok(starts.length >= 8, `level ${level + 1}: ${starts.length} bonuses`);
@@ -500,7 +499,6 @@ test('bonuses stay in the gaps: on a beat, after a root, over before the next ca
       assert.ok(['hit', 'ahead', 'free'].includes(a.gate.result));
       assert.ok(!(a.gate.free && a.gate.labelMode === 'shuffled'), 'a shuffled HOME is for reading');
       for (const it of a.items) {
-        if (it.type === 'clam') clams++;
         assert.equal(it.beat % 1, 0);
         assert.ok(it.beat > a.gate.beat && it.beat <= a.gate.end - 0.7, `level ${level + 1}: at ${it.beat}, call at ${a.gate.end}`);
         if (it.type === 'beam') assert.equal(it.beat % 2, 1, 'beams on 2 and 4');
@@ -513,14 +511,12 @@ test('bonuses stay in the gaps: on a beat, after a root, over before the next ca
     assert.equal(game.stats.ahead, 0, 'following a trail is not being ahead');
   }
   assert.deepEqual([...kinds].sort(), ['beam', 'gem', 'mix', 'sparks']);
-  assert.ok(clams > 0);
 });
 
 test('bonuses: catching them pays and leads into the pocket, ignoring them costs nothing', async () => {
   const good = await arcadeRide(22, 21, 400);
   const s = good.stats;
   assert.ok(s.sparks > 10 && s.riffs > 3 && s.hops > 3 && s.gems > 0 && s.pockets > 0, JSON.stringify(s));
-  assert.equal(good.log.filter(e => e[0] === 'clam').length, 0);
   const lazy = await arcadeRide(22, 21, 400, { bot: null });
   assert.equal(lazy.stats.riffs, 0);
   assert.equal(lazy.game.stats.miss, 0);
@@ -582,8 +578,9 @@ test('gems: the band changes for a progression or two, then goes back by itself'
       for (const b of bass) assert.ok(tones.includes(pc(b.iv)), 'only notes of the chord');
       if (kind === 'walk') assert.ok(bass.every((b, i) => b.beat === g.beat + i) && new Set(bass.map(b => b.iv)).size > 1, 'in four');
       if (kind === 'bossa') assert.ok(bass.some(b => (b.beat - g.beat) % 4 === 1.5), 'the bossa bass');
+      if (kind === 'disco') assert.ok(bass.every((b, i) => b.iv === (i % 2 ? 12 : 0)), 'octaves');
       if (kind === 'parade') assert.ok(bass.some(b => Math.abs((b.beat - g.beat) % 4 - 1.6) < 1e-9) && bass.some(b => (b.beat - g.beat) % 4 === 3), 'the tresillo');
-      if (kind === 'bossa' || kind === 'samba') {
+      if (kind === 'bossa' || kind === 'samba' || kind === 'disco') {
         for (const c of s.comp.filter(c => c.beat >= g.call && c.beat < g.end)) assert.equal(c.beat % 0.5, 0, 'straight eighths');
       } else if (!STYLES.includes(kind)) assert.ok(bass.every(b => b.walkOnly || (b.beat % 2 === 0 && b.iv === 0)));
     }
@@ -612,7 +609,7 @@ test('gems are a choice, one at a time, and a level change in between does no ha
   }
   // A few more rides, so it doesn't hang on the luck of the draw
   for (const seed of [11, 12, 13, 14]) for (const a of (await arcadeRide(fromV6(24), seed, 900)).starts) for (const it of a.items) if (it.gem) offered.add(it.gem);
-  assert.deepEqual([...offered].sort(), ['bossa', 'double', 'guide', 'lofi', 'parade', 'rootless', 'samba', 'walk']);
+  assert.deepEqual([...offered].sort(), ['bossa', 'disco', 'double', 'guide', 'lofi', 'parade', 'rootless', 'samba', 'walk']);
   assert.ok(pairs > 0, 'sometimes two to choose from');
   const s = new Song({ startStage: 24, rng: seeded(2) });
   s.ensure(60); s.rewind(20, s.comp.findIndex(c => c.beat >= 18), s.bass.findIndex(b => b.beat >= 18)); s.grant('bossa'); s.ensure(60);
@@ -883,4 +880,38 @@ test('every section has its own save game', async () => {
   const old = new Progress(Progress.from(53, 66));
   assert.deepEqual([old.resume, old.part('Minor Avenue').at, old.part('Home Lights').started], [53, 66, false]);
   assert.equal(new Progress(Progress.from(0, 0)).resume, 0);
+});
+
+test('sparkles of harmony: the colour of the chord you found, never its root, over before the next call', async () => {
+  const { Sparkle } = await import('../js/sparkle.js');
+  let count = 0;
+  for (const level of [0, 4, 20, 40, 70, 100, 140, 180, 207]) for (const effect of [null, 'guide', 'disco']) {
+    const s = new Song({ startStage: level, rng: seeded(level + 3) }), sp = new Sparkle(seeded(level + 1));
+    if (effect) s.grant(effect);
+    s.ensure(200);
+    for (const g of s.gates.filter(g => g.end !== null)) for (const tier of [0, 1, 4]) {
+      const spb = s.spbAt(g.beat), out = sp.after(g, g.free ? 'free' : 'hit', { beat: g.beat + 0.02, spb, tier });
+      if (!tier) { assert.equal(out.length, 0, 'the band holds back, so do they'); continue; }
+      assert.ok(out.length <= sp.amount(tier, g.stage));
+      count += out.length;
+      const tones = CHORD_TONES[g.quality];
+      for (const [i, x] of out.entries()) {
+        const iv = pc(x.midi - g.key - g.deg);
+        assert.ok(tones.includes(iv) && iv !== 0, 'only 3rd, 5th, 7th');
+        if (!i || g.phrase.effect === 'guide') assert.ok([tones[0], tones[2]].includes(iv), 'the colour first');
+        assert.ok(x.midi >= 74 && x.midi <= 95);
+        assert.ok(x.beat >= g.beat + 0.5 && (g.end - x.beat) * spb >= 0.4 - 1e-9, 'gone before the next call');
+        if (i) assert.ok(x.beat > out[i - 1].beat && x.midi !== out[i - 1].midi);
+      }
+    }
+  }
+  assert.ok(count > 500, `${count}`);
+  // Headphones that lag: what can't be in time any more is left out
+  { const s = new Song({ startStage: 33, rng: seeded(2) }), sp = new Sparkle(seeded(2)); s.ensure(100);
+    for (const g of s.gates.filter(g => g.end !== null)) for (const x of sp.after(g, 'hit', { beat: g.beat, spb: s.spbAt(g.beat), lead: 0.4, tier: 4 })) assert.ok((x.beat - g.beat) * s.spbAt(g.beat) > 0.4); }
+  const s = new Song({ startStage: 4, rng: seeded(1) }), sp = new Sparkle(seeded(1)); s.ensure(80);
+  const g = s.gates.find(g => !g.free && g.end), o = { beat: g.beat + 0.02, spb: s.spbAt(g.beat), tier: 3 };
+  assert.ok(sp.after(g, 'hit', o).length > sp.after(g, 'hit', { ...o, tier: 1 }).length, 'more as it goes better');
+  for (const r of ['miss', 'late', 'near']) assert.equal(sp.after(g, r, o).length, 0);
+  assert.equal(sp.after(g, 'hit', { ...o, busy: true }).length, 0, 'not over a trail of sparks');
 });

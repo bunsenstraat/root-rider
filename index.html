@@ -59,8 +59,8 @@
           <p>Lanes are scale degrees: <b>I</b> is home. Each new key starts with a free <b>HOME</b> chord so you can hear where I is. The shimmering stretch before a gate is when the piano plays the next chord — listen there.</p>
           <p>No game over. The ride <b>grows with you</b>: play well and it gets a little faster or harder, one small step at a time; struggle and it eases off. The <b>bar at the top</b> shows how close you are to the next level: every root fills it, a miss takes some back, full is a level up. New chords come one at a time, and the ones you find hard come round more often. Your level is saved.</p>
           <p>Lanes start out as <b>Roman numerals</b>. Later in each section they become <b>chord names</b> in the current key, and then each new key <b>shuffles</b> them (home stays on the left): read the new order on the HOME chord. A lane that can hold several chords shows only its root. You can also pick one kind above.</p>
-          <p><b>Bonuses</b> pop up after a root you got right: fly through <b>sparks</b> (dodge the clams), hop <b>beams</b> on 2 and 4, or take a <b>gem</b>. Your bass holds the root meanwhile, and skipping them costs nothing. Gems change the band for a progression or two: another style (<b>bossa</b>, <b>walking bass</b>, New Orleans <b>second line</b>, <b>samba</b>, <b>lo-fi</b>), or a dare for extra points (<b>double time</b>, <b>rootless</b>, <b>guide tones only</b>); steer into one to take it, or leave it.</p>
-          <p><b>Energy:</b> play well and the place wakes up: your bass starts walking, then come finger snaps, drum fills and crashes. Watch the sun: when it's full you're <b>in the pocket</b>, double points for four bars. Miss a few and the band calms down.</p>
+          <p><b>Bonuses</b> pop up after a root you got right: fly through <b>sparks</b>, hop <b>beams</b> on 2 and 4, or take a <b>gem</b>. Your bass holds the root meanwhile, and skipping them costs nothing. Gems change the band for a progression or two: another style (<b>bossa</b>, <b>walking bass</b>, New Orleans <b>second line</b>, <b>disco</b>, <b>samba</b>, <b>lo-fi</b>), or a dare for extra points (<b>double time</b>, <b>rootless</b>, <b>guide tones only</b>); steer into one to take it, or leave it.</p>
+          <p><b>Energy:</b> play well and the place wakes up: your bass starts walking, then come finger snaps, drum fills and crashes, chimes pick out the colour of each chord, and the night turns into a summer's day. Watch the sun: when it's full you're <b>in the pocket</b>, double points for four bars. Miss a few and the band calms down.</p>
           <p><b>Phone:</b> swipe left/right, or tap a lane; swipe up to hop. <b>Keyboard:</b> ← → (or A D), 1–7 jumps to a degree, Space or ↑ hops, K folds the piano keyboard away, P pauses.</p>
         </div>
         <label class="vol">Bass volume <input type="range" id="bassVol" min="0" max="150" step="5"> <span class="volVal"></span></label>
@@ -126,9 +126,10 @@
     <section id="calib" class="screen hidden">
       <div class="panel">
         <h2>Calibrate timing</h2>
-        <p class="tag">Tap anywhere (or press Space) on every click. Headphones on, if that's how you play.</p>
+        <p class="tag">Tap anywhere (or press Space) along with the clicks. Put on the headphones you play with: wireless ones are often late.</p>
         <div id="calDots"></div>
-        <p id="calMsg" class="small"></p>
+        <div id="calLight" class="hidden"></div>
+        <p id="calMsg" class="tag"></p>
         <div class="row">
           <button id="calStart" class="primary">Start</button>
           <button id="calDone">Done</button>

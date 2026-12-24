@@ -29,6 +29,8 @@ export class Conductor {
     this.tier = 1;      // the energy the band plays at: changes on a bar line
     this.liveBass = null; // { voice, ev, midi, at }
     this.bassLog = [];    // bass notes as scheduled, for the visuals
+    this.sparkles = [];   // chimes still to play (sparkle.js)
+    this.glints = [];     // …and as scheduled, for the visuals
   }
 
   start() {
@@ -78,6 +80,18 @@ export class Conductor {
     return out;
   }
 
+  // How long before something new can be heard: the headphones' delay, and
+  // a moment to schedule it
+  get lead() { return audio.now - audio.heardTime() + this.calib + 0.04; }
+
+  // Chimes that have reached the player's ears since the last call
+  takeHeardGlints() {
+    const heard = this.heardSongTime() + this.t0;
+    const out = [];
+    while (this.glints.length && this.glints[0].at <= heard) out.push(this.glints.shift());
+    return out;
+  }
+
   at(beat) { return this.t0 + this.song.timeOf(beat); }
 
   tick() {
@@ -100,6 +114,14 @@ export class Conductor {
       audio.chord(ev.notes, this.at(ev.beat), ev.dur * spb, ev.vel * [1, 1, 1, 1.05, 1.1][this.tier], ev.bassed);
     }
 
+    // Sparkles of harmony. One that's too late to be in time stays out
+    while (this.sparkles.length && this.at(this.sparkles[0].beat) < horizon) {
+      const { beat, midi, level } = this.sparkles.shift(), at = this.at(beat);
+      if (at < now) continue;
+      audio.vibe(midi, at, level);
+      this.glints.push({ at, midi });
+    }
+
     // Bass — you
     while (this.bassIdx < song.bass.length && this.at(song.bass[this.bassIdx].beat) < horizon) {
       let ev = song.bass[this.bassIdx++];
@@ -116,7 +138,6 @@ export class Conductor {
   // A chime on a beat, or right now
   chime(midi, beat = null) { audio.vibe(midi, beat === null ? audio.now : Math.max(audio.now, this.at(beat)), 0.3); }
   crack(beat) { audio.drum('snare', Math.max(audio.now, this.at(beat)), 0.5, 0); }
-  clam() { audio.clam(audio.now); }
 
   // In the chord's own lane you play the groove's line; anywhere else (or
   // already on your way to the next) the root of the lane you're in

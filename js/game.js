@@ -139,6 +139,7 @@ export class Game {
         this.onEvent('judge', { gate: g, result: 'free', home });
         this.judgeIdx++;
         if (this.extras && !g.tut) this.extras.onGate(g, 'free');
+        this.onEvent('judged', { gate: g, result: 'free' });
         continue;
       }
 
@@ -154,6 +155,7 @@ export class Game {
       this.record(g, result, atGate);
       if (this.energy) this.energy.judged(result, { weight: song.stages[g.stage].barsPerChord > 1 ? 1.5 : 1, dare: g.mult > 1 });
       if (this.extras) this.extras.onGate(g, result);
+      this.onEvent('judged', { gate: g, result });
       this.judgeIdx++;
       if (g.phraseEnd) this.onEvent('phrase', { gate: g });
       if (g.tutEnd) this.onEvent('tutorialDone', {});
