@@ -13,7 +13,7 @@
 // whatever lane you're in, so you know where I is before the band moves.
 
 import { GROOVES, grooveOf, stepOf } from './grooves.js';
-import { PROGRESSIONS, MINOR_PROGS, planPositions, pc, chordSymbol, romanFor, secondaryOf, keyName, colourChord, laneName, laneRoot, laneChordName, COLOUR_QUALITY, CHORD_TONES } from './theory.js';
+import { coloursFor, tensionsOf, PROGRESSIONS, MINOR_PROGS, planPositions, pc, chordSymbol, romanFor, secondaryOf, keyName, colourChord, laneName, laneRoot, laneChordName, COLOUR_QUALITY, CHORD_TONES } from './theory.js';
 import { STAGES } from './stages.js';
 
 // Generator state that a rewind restores (the level itself is not: that's
@@ -26,11 +26,12 @@ import { STAGES } from './stages.js';
 //   rootless  the piano leaves out the root
 //   guide     only the guide tones: the 3rd and the 7th (or 6th, or the 4th
 //             of a sus chord)
+//   colours   the piano adds 9ths and 13ths (COLOURS in theory.js)
 // `mult`: what a root is worth meanwhile. HOME chords stay whole.
 export const EFFECTS = {
   double: { phrases: 1, mult: 2 }, bossa: { phrases: 2, mult: 1 },
   walk: { phrases: 2, mult: 1 }, parade: { phrases: 2, mult: 1 }, disco: { phrases: 2, mult: 1 }, samba: { phrases: 2, mult: 1 }, lofi: { phrases: 2, mult: 1 },
-  rootless: { phrases: 2, mult: 1.5 }, guide: { phrases: 2, mult: 2 },
+  colours: { phrases: 2, mult: 1.5 }, rootless: { phrases: 2, mult: 1.5 }, guide: { phrases: 2, mult: 2 },
 };
 // A chord as the ear knows it, whatever the key
 export const chordKey = (lane, quality, minor) => `${minor ? 'm' : ''}${lane}:${quality}`;
@@ -287,7 +288,7 @@ export class Song {
 
     // The piano voice-leads the whole phrase in A/B/C positions (in hard
     // mode without the left-hand root)
-    const chordList = chords.map(c => ({ pc: pc(this.key + c.deg), quality: c.q }));
+    const chordList = chords.map((c, i) => ({ pc: pc(this.key + c.deg), quality: c.q, colours: effect === 'colours' && !c.free ? coloursFor(c.deg, c.q, chords[i + 1]) : null }));
     const voicings = planPositions(chordList, this.prevVoicing);
     this.prevVoicing = { v: voicings[voicings.length - 1], chord: chordList[chordList.length - 1] };
 
@@ -336,6 +337,8 @@ export class Song {
         keyStart: keyChange && i === 0,
         notes,
         form: v.form, rootless, guide,
+        // per note: '9', '♭13'… or null
+        tensions: chordList[i].colours ? tensionsOf(notes, chordList[i].pc, c.q) : null,
         mult: effect ? EFFECTS[effect].mult : 1,
         phrase,
         phraseEnd: i === chords.length - 1,

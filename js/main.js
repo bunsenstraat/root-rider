@@ -459,6 +459,7 @@ const GEM = {
   samba: { chip: '🎉 Samba', dare: 'Samba: same tempo, twice the party!' },
   lofi: { chip: '🎧 Lo-fi', dare: 'Lo-fi: a lazy, dusty beat. Take it easy!' },
   rootless: { chip: '👻 Rootless', dare: 'Rootless: the piano drops the root. Dare to take it?' },
+  colours: { chip: '🎨 9 + 13', dare: 'Colours: the piano adds 9ths and 13ths. Can you still hear the root?' },
   guide: { chip: '🎯 3rd + 7th', dare: 'Guide tones: only the 3rd and 7th. Dare to take it?' },
 };
 let hintTimer = null;
@@ -588,7 +589,8 @@ const kbKeys = new Map();
 })();
 let ccPrev = null; // notes of the chord shown before, for the ghost
 
-const voicingName = g => (g.guide ? '3rd + 7th' : g.rootless ? `rootless ${g.form}` : g.form);
+const tensionNames = g => (g.tensions || []).filter(Boolean).sort((a, b) => parseInt(a.replace('♭', '')) - parseInt(b.replace('♭', ''))).join(' ');
+const voicingName = g => (g.tensions ? `${g.rootless ? 'rootless ' : ''}${g.form} · ${tensionNames(g)}` : g.guide ? '3rd + 7th' : g.rootless ? `rootless ${g.form}` : g.form);
 // The piano keyboard folds away, with the button next to pause
 function foldKeys(folded) {
   $('chordCard').classList.toggle('folded', folded);
@@ -616,7 +618,8 @@ function showChordCard(g, result) {
   const card = $('chordCard');
   const hasRoot = !g.rootless && !g.guide;
   const name = n => spellChordNote(g.key, g.deg, n, g.minor, g.quality);
-  const tell = telltale(g), show = n => (n === tell ? `<em>${name(n)}</em>` : name(n));
+  const tell = telltale(g), isTension = n => !!(g.tensions && g.tensions[g.notes.indexOf(n)]);
+  const show = n => (isTension(n) ? `<u>${name(n)}</u>` : n === tell ? `<em>${name(n)}</em>` : name(n));
   const upper = hasRoot ? g.notes.slice(1) : g.notes;
   const cls = result === 'free' ? 'home' : result === 'miss' ? 'bad' : 'ok';
   const pos = voicingName(g);
@@ -632,7 +635,8 @@ function showChordCard(g, result) {
     if (!el) return;
     el.classList.remove('ghost');
     el.classList.add(hasRoot && i === 0 ? 'root' : 'up');
-    if (n === tell) el.classList.add('tell');
+    if (isTension(n)) el.classList.add('tension');
+    else if (n === tell) el.classList.add('tell');
   });
   ccPrev = g.notes;
   card.classList.remove('hidden', 'fresh'); void card.offsetWidth; card.classList.add('fresh');

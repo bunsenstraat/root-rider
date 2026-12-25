@@ -28,18 +28,6 @@ export const laneName = lane => COLOUR_LANES[lane] || NUMERALS[lane];
 // The major scale, for the 1–7 keyboard shortcuts.
 export const SCALE_DEGREES = [0, 2, 4, 5, 7, 9, 11];
 
-// Rootless voicings with extensions (A = 3 5 7 9, B = 7 9 3 5), as in
-// NoteChaser's naming drills. Not used by the game yet: kept for a later
-// extended-chords mode. (Hard mode uses the A/B/C positions without root.)
-export const ROOTLESS = {
-  m7:   { A: [3, 7, 10, 14], B: [10, 14, 15, 19] },
-  '7':  { A: [4, 9, 10, 14], B: [10, 14, 16, 21] },
-  Maj7: { A: [4, 7, 11, 14], B: [11, 14, 16, 19] },
-  m7b5: { A: [3, 6, 10, 14], B: [10, 14, 15, 18] },
-  '7alt': { A: [4, 8, 10, 13], B: [10, 13, 16, 20] },
-  m6:   { A: [3, 7, 9, 14],  B: [9, 14, 15, 19] },
-};
-
 const QUALITY_SUFFIX = { m7: '-7', '7': '7', Maj7: '△7', m7b5: 'ø7', '7alt': '7alt', m6: '-6', '6': '6', '7sus4': '7sus4' };
 
 // Progressions: [degree, quality] per chord.
@@ -175,7 +163,7 @@ const TONE_LETTER = { 0: 0, 1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 4, 9: 5
 
 // Letter offset for one chord tone. On an altered dominant the ♯5 is
 // written as a ♭13 (G7alt: G B E♭ F, not D♯).
-const toneLetter = (interval, quality) => (quality === '7alt' && interval === 8 ? 5 : TONE_LETTER[interval]);
+const toneLetter = (interval, quality) => ((quality === '7alt' || quality === '7') && interval === 8 ? 5 : TONE_LETTER[interval]);
 
 // The letter a chord's root is spelled on: from the key, unless that would
 // put double accidentals in the chord (♭VII7 of G♭ would be F♭7 with an
@@ -246,14 +234,41 @@ export const POSITIONS = {
 export const COST = { leap: 1, left: 2.5, edge: 0.4, wide: 0.5, next: 4, top: 7, lost: 10 };
 const ROOT_LO = 38, ROOT_HI = 56, UPPER_LO = 48, UPPER_HI = 79;
 
-function positionCandidates(rootPc, quality) {
+// ── 9THS AND 13THS (a gem) ──
+// The classic two-position voicings over the left-hand root, four voices:
+// A = 3 5 7 9, B = 7 9 3 5, and on a dominant the 13 goes where the 5 was.
+// From ii to V only one note moves (C→B). Where a 9 would be out of the key
+// (iii, iiø) it's the 11, tucked in
+// between: A = 3 11 5 7, B = 5 7 3 11.
+export const COLOURS = {
+  Maj7: { A: [4, 7, 11, 14], B: [11, 14, 16, 19] }, '6': { A: [4, 7, 9, 14], B: [9, 14, 16, 19] },
+  m7: { A: [3, 7, 10, 14], B: [10, 14, 15, 19] }, m6: { A: [3, 7, 9, 14], B: [9, 14, 15, 19] },
+  m11: { A: [3, 5, 7, 10], B: [7, 10, 15, 17] }, m7b5: { A: [3, 5, 6, 10], B: [6, 10, 15, 17] },
+  '7': { A: [4, 9, 10, 14], B: [10, 14, 16, 21] }, '7sus4': { A: [5, 9, 10, 14], B: [10, 14, 17, 21] },
+  '7alt': { A: [4, 8, 10, 13], B: [10, 13, 16, 20] },
+};
+// Which of those a chord takes. A dominant on its way to a minor chord takes
+// the ♭9 and ♭13 (A7 → Dm7)
+export function coloursFor(deg, quality, next = null) {
+  if (quality === 'm7' && deg === 4) return 'm11';
+  if (quality === '7' && next && pc(next.deg - deg) === 5 && next.q[0] === 'm') return '7alt';
+  return quality;
+}
+// The names of the notes above the 7th in a voicing
+export function tensionsOf(notes, rootPc, quality) {
+  const name = { 1: '♭9', 2: '9', 5: quality === '7sus4' ? null : '11', 8: '♭13', 9: quality[0] === '7' ? '13' : null };
+  return notes.map(n => name[pc(n - rootPc)] || null);
+}
+
+// chord: { pc, quality, colours? }: with colours, a key of COLOURS
+function positionCandidates({ pc: rootPc, quality, colours = null }) {
   const out = [];
-  for (const form of ['A', 'B', 'C']) {
-    const iv = POSITIONS[form](CHORD_TONES[quality]);
+  for (const form of colours ? ['A', 'B'] : ['A', 'B', 'C']) {
+    const iv = colours ? COLOURS[colours][form] : POSITIONS[form](CHORD_TONES[quality]);
     for (let r = rootPc; r <= ROOT_HI + 12; r += 12) {
       if (r < ROOT_LO) continue;
       const upper = iv.map(x => r + x);
-      if (upper[0] < UPPER_LO || upper[2] > UPPER_HI) continue;
+      if (upper[0] < UPPER_LO + (colours ? 3 : 0) || upper[upper.length - 1] > UPPER_HI) continue;
       if (r <= ROOT_HI) out.push({ form, root: r, upper });
       // The same position with the left hand an octave lower, if it's there
       if (r - 12 >= ROOT_LO) out.push({ form, root: r - 12, upper, wide: true });
@@ -276,7 +291,7 @@ const isFourth = (a, b) => [5, 7].includes(pc(b - a));
 //  - no leaps, in either hand
 function stepCost(prev, prevChord, next, nextChord) {
   let cost = motion(prev.upper, next.upper);
-  next.upper.forEach((n, i) => { cost += COST.leap * Math.max(0, Math.abs(n - prev.upper[i]) - 3) ** 2; });
+  if (next.upper.length === prev.upper.length) next.upper.forEach((n, i) => { cost += COST.leap * Math.max(0, Math.abs(n - prev.upper[i]) - 3) ** 2; });
   cost += COST.left * Math.max(0, Math.abs(next.root - prev.root) - 7);
   if (isFourth(prevChord.pc, nextChord.pc)) {
     const t7iv = CHORD_TONES[prevChord.quality][2];
@@ -289,9 +304,11 @@ function stepCost(prev, prevChord, next, nextChord) {
       // Its resolution is there, in the voice next to it: nearly as good, and
       // without it the hand would sink with every chord until it has to jump
       const near = next.upper.some(n => n - prev.upper[i] === -1 || n - prev.upper[i] === -2);
-      if (!ok) cost += !near ? COST.lost : i === 2 ? COST.top : COST.next;
+      if (!ok) cost += !near ? COST.lost : i === prev.upper.length - 1 ? COST.top : COST.next;
     }
-    if (prev.form === next.form) cost = Infinity;
+    // With 9ths and 13ths there are only two forms, so there it may give way
+    // when the alternative is a jump
+    if (prev.form === next.form) cost += prevChord.colours && nextChord.colours ? 25 : Infinity;
   }
   return cost;
 }
@@ -303,7 +320,7 @@ function stepCost(prev, prevChord, next, nextChord) {
 // Out at the edges there's nowhere near to go next
 const edge = c => COST.edge * Math.max(0, Math.abs(centre(c.upper) - 62) - 5) + (c.wide ? COST.wide : 0);
 function plan(chords, prev, candidatesOf, middle) {
-  const stages = chords.map(c => candidatesOf(c.pc, c.quality));
+  const stages = chords.map(c => candidatesOf(c));
   let layer = stages[0].map(c => ({
     c,
     cost: (prev ? stepCost(prev.v, prev.chord, c, chords[0]) : Math.abs(centre(c.upper) - middle) * 0.5) + edge(c),
@@ -323,13 +340,13 @@ function plan(chords, prev, candidatesOf, middle) {
   return layer.reduce((a, b) => (b.cost < a.cost ? b : a)).path;
 }
 
-// A/B/C positions; chords: [{ pc, quality }] → [{ form, root, upper }]
+// A/B/C positions; chords: [{ pc, quality, colours? }] → [{ form, root, upper }]
 export const planPositions = (chords, prev = null) => plan(chords, prev, positionCandidates, 62);
 
 // ── ROOTLESS (hard mode) ──
 // The same A/B/C position voicings as normal play, minus the left-hand
 // root: the piano plays the three upper voices (3-5-7 in some order) and
-// the root is only implied — you supply it. No 9ths or 13ths yet: those
-// colour tones are their own lesson.
+// the root is only implied — you supply it. 9ths and 13ths are a gem of
+// their own (COLOURS).
 export const planRootless = (chords, prev = null) =>
   planPositions(chords, prev).map(v => ({ ...v, root: null }));

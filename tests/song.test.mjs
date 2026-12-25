@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Song } from '../js/song.js';
 import { STAGES, LEVELS, describeStep, fromV4, fromV5, fromV6 } from '../js/stages.js';
 const firstRung = pred => LEVELS.findIndex(pred);
-import { planRootless, ROOTLESS, planPositions, PROGRESSIONS, CHORD_TONES, pc, chordSymbol, spellChordNote } from '../js/theory.js';
+import { planRootless, planPositions, PROGRESSIONS, CHORD_TONES, pc, chordSymbol, spellChordNote } from '../js/theory.js';
 
 function seeded(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
 
@@ -470,7 +470,7 @@ test('saved levels land in the same place on the slower ladder', () => {
 });
 
 // Ride a song in simulated time with the real game and bonuses
-async function arcadeRide(level, seed, beats, { steer = true, seen = { sparks: 9, beam: 9, 'gem:bossa': 9, 'gem:walk': 9, 'gem:parade': 9, 'gem:disco': 9, 'gem:samba': 9, 'gem:lofi': 9, 'gem:double': 9, 'gem:rootless': 9, 'gem:guide': 9 }, bot = 'perfect', watch = () => {} } = {}) {
+async function arcadeRide(level, seed, beats, { steer = true, seen = { sparks: 9, beam: 9, 'gem:bossa': 9, 'gem:walk': 9, 'gem:parade': 9, 'gem:disco': 9, 'gem:samba': 9, 'gem:lofi': 9, 'gem:double': 9, 'gem:rootless': 9, 'gem:colours': 9, 'gem:guide': 9 }, bot = 'perfect', watch = () => {} } = {}) {
   const { Game } = await import('../js/game.js');
   const { Extras } = await import('../js/extras.js');
   const song = new Song({ startStage: level, rng: seeded(seed) });
@@ -612,7 +612,7 @@ test('gems are a choice, one at a time, and a level change in between does no ha
   }
   // A few more rides, so it doesn't hang on the luck of the draw
   for (const seed of [11, 12, 13, 14]) for (const a of (await arcadeRide(fromV6(24), seed, 900)).starts) for (const it of a.items) if (it.gem) offered.add(it.gem);
-  assert.deepEqual([...offered].sort(), ['bossa', 'disco', 'double', 'guide', 'lofi', 'parade', 'rootless', 'samba', 'walk']);
+  assert.deepEqual([...offered].sort(), ['bossa', 'colours', 'disco', 'double', 'guide', 'lofi', 'parade', 'rootless', 'samba', 'walk']);
   assert.ok(pairs > 0, 'sometimes two to choose from');
   const s = new Song({ startStage: 24, rng: seeded(2) });
   s.ensure(60); s.rewind(20, s.comp.findIndex(c => c.beat >= 18), s.bass.findIndex(b => b.beat >= 18)); s.grant('bossa'); s.ensure(60);
@@ -994,4 +994,35 @@ test('voice leading over whole rides: small moves, no jumps between progressions
   }
   assert.ok(leaps / n < 0.015 && left / n < 0.02, `leaps ${leaps}, left hand ${left} of ${n}`);
   assert.ok(lost / sevenths < 0.05, `${lost} of ${sevenths} 7ths go nowhere`);
+});
+
+test('the 9 + 13 gem: real voicings, spelled right, only one note moves from ii to V', async () => {
+  const { COLOURS } = await import('../js/theory.js');
+  for (const rootless of [false, true]) for (let l = 10; l < LEVELS.length; l += 7) {
+    const s = new Song({ startStage: l, rng: seeded(l), rootless });
+    for (let k = 0; k < 6; k++) { s.grant('colours'); s.ensure(100 + 90 * k); }
+    const on = s.gates.filter(g => g.phrase.effect === 'colours');
+    assert.ok(on.length);
+    for (const g of on) {
+      const upper = rootless ? g.notes : g.notes.slice(1);
+      if (!rootless) assert.equal(pc(g.notes[0]), pc(g.key + g.deg));
+      if (g.free) { assert.equal(upper.length, 3, 'HOME stays plain'); assert.equal(g.tensions, null); continue; }
+      const heard = upper.map(n => pc(n - g.key - g.deg)), [t3, , t7] = CHORD_TONES[g.quality];
+      assert.equal(upper.length, 4);
+      assert.ok(heard.includes(t3) && heard.includes(t7) && !heard.includes(0), `${g.symbol}: ${heard}`);
+      assert.ok(g.tensions.some(Boolean), `${g.symbol} has no colour`);
+      assert.ok(upper.every((n, i) => !i || n > upper[i - 1]) && upper[0] >= 51 && upper[3] <= 79);
+      for (const n of g.notes) assert.ok(!/𝄪/.test(spellChordNote(g.key, g.deg, n, g.minor, g.quality)));
+    }
+    s.gates.forEach((g, i) => {
+      const p = s.gates[i - 1];
+      if (!p || !p.tensions || !g.tensions) return;
+      const [a, b] = [p, g].map(x => (rootless ? x.notes : x.notes.slice(1)));
+      const far = a.map((x, k) => Math.abs(b[k] - x));
+      if (!g.keyStart) assert.ok(Math.max(...far) <= 7, `${p.symbol} [${a}] → ${g.symbol} [${b}]`);
+      if (p.phrase === g.phrase && p.deg === 2 && p.quality === 'm7' && g.deg === 7 && g.quality === '7') assert.deepEqual(far.filter(Boolean), [1], 'only C→B');
+    });
+  }
+  // Never a semitone clash on top
+  for (const forms of Object.values(COLOURS)) for (const v of Object.values(forms)) assert.ok(v[3] - v[2] > 1);
 });

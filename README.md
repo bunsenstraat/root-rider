@@ -65,7 +65,8 @@ switch back (`js/extras.js`, looks in `js/arcade.js`):
   *walking* (in four; your bass walks the chord while you're in its lane,
   in any other lane you hear that lane's root), *second line*
   (a New Orleans street parade), *disco* (seventies style: four on the floor,
-  a scratching guitar, a bass in octaves, a mirror ball; it brings its own tempo), *samba* or *lo-fi*. *Rootless* (×1.5) and *guide tones only*,
+  a scratching guitar, a bass in octaves, a mirror ball; it brings its own tempo), *samba* or *lo-fi*. *Rootless* (×1.5), *9 + 13*
+  (×1.5: the piano plays A = 3 5 7 9, B = 7 9 3 13 over the root) and *guide tones only*,
   just the 3rd and 7th (×2), for two. Sometimes there are two to choose
   from. The coach ignores the hard ones.
 
@@ -187,7 +188,7 @@ only *reacts* fares on each rung: fine up to Night Shift; to stay in
 - **Rootless hard mode** (checkbox on the title screen): the same A/B/C
   position voicings, minus the left-hand root — the piano plays only the
   upper 3-5-7, so the root is implied and you supply it, like a real
-  bassist. No 9ths or 13ths (those are a later lesson). Points ×1.5. The
+  bassist. 9ths and 13ths only come with their gem. Points ×1.5. The
   first ride always plays the root.
 - **Your own SoundFont.** *Load .sf2…* on the title screen. Parsed in the
   browser, never uploaded, kept in this browser — shared with NoteChaser,
@@ -287,7 +288,7 @@ npm test
 ## Ideas for next
 
 - Sing to steer (NoteChaser's pitch worklet/worker): you're the bass, so sing the roots.
-- Tritone subs of secondary dominants; extended chords (9ths, 13ths); a Coltrane overpass where the road
+- Tritone subs of secondary dominants; a Coltrane overpass where the road
   swings to a key a major third away; minor and borrowed chords mixed in
   Ahead of the Band.
 - Walking bass in 4 at higher stages.
