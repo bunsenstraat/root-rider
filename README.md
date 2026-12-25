@@ -188,7 +188,7 @@ only *reacts* fares on each rung: fine up to Night Shift; to stay in
 - **Rootless hard mode** (checkbox on the title screen): the same A/B/C
   position voicings, minus the left-hand root — the piano plays only the
   upper 3-5-7, so the root is implied and you supply it, like a real
-  bassist. 9ths and 13ths only come with their gem. Points ×1.5. The
+  bassist. 9ths and 13ths come with their gem or setting. Points ×1.5. The
   first ride always plays the root.
 - **Your own SoundFont.** *Load .sf2…* on the title screen. Parsed in the
   browser, never uploaded, kept in this browser — shared with NoteChaser,
@@ -201,6 +201,9 @@ only *reacts* fares on each rung: fine up to Night Shift; to stay in
 - **Keyboard:** ← → or A D; 1–7 jumps straight to that scale step (press
   again to toggle neighbours: 1 = I ↔ I6, 5 = V ↔ Vsus, 2 = ii ↔ ♭II);
   P / Esc pauses.
+- **Piano chords** (title and pause screen): *plain 7th chords*, or *with 9ths
+  and 13ths* for the whole ride, home chord included (a I6 is then a 6/9).
+  The *9 + 13* gem then turns into *plain*. For ears that grew up on jazz.
 - **Bass at a new chord** (title and pause screen): your bass *plays on*
   against it, *rests until you steer* (then you hear the lane you
   picked) or *rests until the gate*. Try which one helps you hear.

@@ -15,6 +15,7 @@ export const GEM_LOOK = {
   lofi: { name: 'LO-FI', color: 0x7c9cff, css: '#b6c6ff' },
   rootless: { name: 'ROOTLESS', color: 0xa988ff, css: '#cdb8ff' },
   colours: { name: '9 + 13', color: 0x4dffe0, css: '#a8fff0' },
+  plain: { name: 'PLAIN', color: 0xfff1d0, css: '#fff1d0' },
   guide: { name: '3rd + 7th', color: 0x49c8ff, css: '#a5e4ff' },
 };
 const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

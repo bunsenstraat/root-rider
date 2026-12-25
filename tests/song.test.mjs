@@ -470,10 +470,10 @@ test('saved levels land in the same place on the slower ladder', () => {
 });
 
 // Ride a song in simulated time with the real game and bonuses
-async function arcadeRide(level, seed, beats, { steer = true, seen = { sparks: 9, beam: 9, 'gem:bossa': 9, 'gem:walk': 9, 'gem:parade': 9, 'gem:disco': 9, 'gem:samba': 9, 'gem:lofi': 9, 'gem:double': 9, 'gem:rootless': 9, 'gem:colours': 9, 'gem:guide': 9 }, bot = 'perfect', watch = () => {} } = {}) {
+async function arcadeRide(level, seed, beats, { steer = true, seen = { sparks: 9, beam: 9, 'gem:bossa': 9, 'gem:walk': 9, 'gem:parade': 9, 'gem:disco': 9, 'gem:samba': 9, 'gem:lofi': 9, 'gem:double': 9, 'gem:rootless': 9, 'gem:colours': 9, 'gem:plain': 9, 'gem:guide': 9 }, bot = 'perfect', colours = false, watch = () => {} } = {}) {
   const { Game } = await import('../js/game.js');
   const { Extras } = await import('../js/extras.js');
-  const song = new Song({ startStage: level, rng: seeded(seed) });
+  const song = new Song({ startStage: level, rng: seeded(seed), colours });
   let now = 0;
   const log = [];
   const conductor = { heardBeat: () => now, onLaneChange() {}, due: b => b - now < 0.05, chime(m) { log.push(['chime', now, m]); }, crack() { log.push(['crack', now]); },
@@ -1025,4 +1025,32 @@ test('the 9 + 13 gem: real voicings, spelled right, only one note moves from ii 
   }
   // Never a semitone clash on top
   for (const forms of Object.values(COLOURS)) for (const v of Object.values(forms)) assert.ok(v[3] - v[2] > 1);
+});
+
+test('9ths and 13ths as a setting: the whole ride, and the gem turns into plain', async () => {
+  for (const rootless of [false, true]) for (let l = 0; l < LEVELS.length; l += 7) {
+    const s = new Song({ startStage: l, rng: seeded(l + 3), rootless, colours: true });
+    s.ensure(300);
+    s.gates.forEach((g, i) => {
+      const upper = rootless ? g.notes : g.notes.slice(1);
+      assert.equal(upper.length, 4);
+      assert.ok(g.tensions.some(Boolean), `level ${l + 1}: ${g.symbol} has no colour`);
+      const p = s.gates[i - 1];
+      if (p && !g.keyStart) assert.ok(upper.every((n, k) => Math.abs(n - p.notes[k + !rootless]) <= 7), `level ${l + 1}: ${p.symbol} [${p.notes}] → ${g.symbol} [${g.notes}]`);
+    });
+    // The gem: plain, but HOME stays as you know it; and only the 3rd and 7th is still that
+    for (const kind of ['plain', 'guide']) {
+      s.grant(kind); s.ensure(s.nextGate + 200);
+    }
+    for (const g of s.gates.filter(x => x.phrase.effect === 'plain')) assert.equal(!!g.tensions, g.free);
+    for (const g of s.gates.filter(x => x.phrase.effect === 'guide' && !x.free)) { assert.equal(g.notes.length, 2); assert.equal(g.tensions, null); }
+    assert.ok(s.phrases.some(x => x.effect === 'plain'));
+  }
+  // Switched halfway: from the next progression that isn't planned to be heard yet
+  const s = new Song({ startStage: 60, rng: seeded(4) }), at = l => l.findIndex(e => e.beat >= 40);
+  s.ensure(100); s.rewind(42, at(s.comp), at(s.bass)); s.colours = true; const from = s.nextGate; s.ensure(200);
+  for (const g of s.gates) assert.equal(!!g.tensions, g.beat >= from);
+  const gems = async on => { const out = new Set(); for (const seed of [11, 12, 13]) for (const a of (await arcadeRide(fromV6(24), seed, 900, { colours: on })).starts) for (const it of a.items) if (it.gem) out.add(it.gem); return out; };
+  const [off, on] = [await gems(false), await gems(true)];
+  assert.ok(!off.has('plain') && !on.has('colours') && on.has('plain'));
 });

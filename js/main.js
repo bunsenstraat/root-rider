@@ -203,6 +203,17 @@ for (const id of ['bassRest', 'bassRest2']) {
     if (conductor && !tutorial) conductor.rest = settings.bassRest;
   };
 }
+// What the piano plays: plain 7th chords, or with 9ths and 13ths. Also on the
+// pause screen: there it changes from the next progression
+for (const id of ['pianoChords', 'pianoChords2']) {
+  $(id).value = settings.colours ? 'colours' : 'plain';
+  $(id).onchange = () => {
+    $('pianoChords').value = $('pianoChords2').value = $(id).value;
+    settings.colours = $(id).value === 'colours';
+    saveSettings();
+    if (state === 'paused' && !tutorial) conductor.setColours(settings.colours);
+  };
+}
 // Hard mode: rootless piano
 $('rootlessToggle').checked = !!settings.rootless;
 $('rootlessToggle').onchange = () => { settings.rootless = $('rootlessToggle').checked; saveSettings(); };
@@ -307,7 +318,7 @@ async function startRide(stageIdx, { tutorial: tut = false } = {}) {
   tutChords = script.reduce((n, p) => n + PROGRESSIONS[p.prog].length, 0);
   song = tutorial
     ? new Song({ stages: [TUTORIAL_STAGE], script })
-    : new Song({ startStage: stageIdx, rootless: !!settings.rootless, labelMode: settings.labelMode || null });
+    : new Song({ startStage: stageIdx, rootless: !!settings.rootless, colours: !!settings.colours, labelMode: settings.labelMode || null });
   conductor = new Conductor(song, { getDegree: ev => (game.extras ? game.extras.bassLane(ev) : game.deg), calib: settings.calib });
   game = new Game({ song, conductor, bot: BOT, adaptive: !tutorial && forcedLevel === null || params.has('adaptive'), scoreMult: !tutorial && settings.rootless ? 1.5 : 1, ears: BOT ? {} : (settings.ears = settings.ears || {}), onEvent });
   if (!tutorial && settings.bonuses !== false) {
@@ -460,6 +471,7 @@ const GEM = {
   lofi: { chip: '🎧 Lo-fi', dare: 'Lo-fi: a lazy, dusty beat. Take it easy!' },
   rootless: { chip: '👻 Rootless', dare: 'Rootless: the piano drops the root. Dare to take it?' },
   colours: { chip: '🎨 9 + 13', dare: 'Colours: the piano adds 9ths and 13ths. Can you still hear the root?' },
+  plain: { chip: '🍞 Plain', dare: 'Plain chords: no 9ths, no 13ths. Can you still hear the root?' },
   guide: { chip: '🎯 3rd + 7th', dare: 'Guide tones: only the 3rd and 7th. Dare to take it?' },
 };
 let hintTimer = null;

@@ -27,11 +27,12 @@ import { STAGES } from './stages.js';
 //   guide     only the guide tones: the 3rd and the 7th (or 6th, or the 4th
 //             of a sus chord)
 //   colours   the piano adds 9ths and 13ths (COLOURS in theory.js)
+//   plain     and without them, when the whole ride has them (Song.colours)
 // `mult`: what a root is worth meanwhile. HOME chords stay whole.
 export const EFFECTS = {
   double: { phrases: 1, mult: 2 }, bossa: { phrases: 2, mult: 1 },
   walk: { phrases: 2, mult: 1 }, parade: { phrases: 2, mult: 1 }, disco: { phrases: 2, mult: 1 }, samba: { phrases: 2, mult: 1 }, lofi: { phrases: 2, mult: 1 },
-  colours: { phrases: 2, mult: 1.5 }, rootless: { phrases: 2, mult: 1.5 }, guide: { phrases: 2, mult: 2 },
+  colours: { phrases: 2, mult: 1.5 }, plain: { phrases: 2, mult: 1.5 }, rootless: { phrases: 2, mult: 1.5 }, guide: { phrases: 2, mult: 2 },
 };
 // A chord as the ear knows it, whatever the key
 export const chordKey = (lane, quality, minor) => `${minor ? 'm' : ''}${lane}:${quality}`;
@@ -46,12 +47,14 @@ export class Song {
   // { prog, home, key, mode | modes[], captions[], end }
   // rootless: hard mode — the piano leaves out the left-hand root, so it's
   // only implied (you supply it)
-  constructor({ startStage = 0, rng = Math.random, stages = STAGES, script = null, rootless = false, labelMode = null } = {}) {
+  // colours: 9ths and 13ths all the way, HOME too, instead of as a gem
+  constructor({ startStage = 0, rng = Math.random, stages = STAGES, script = null, rootless = false, colours = false, labelMode = null } = {}) {
     this.labelMode = labelMode; // the player's choice; null follows the ladder
     this.effect = null;         // { kind, left }: a gem's effect on the phrases to come
     this.laneOrder = null;      // this key's lanes, left to right
     this.rng = rng;
     this.rootless = rootless;
+    this.colours = colours;
     this.script = script;
     this.scriptIdx = 0;
     this.stages = stages;
@@ -288,7 +291,8 @@ export class Song {
 
     // The piano voice-leads the whole phrase in A/B/C positions (in hard
     // mode without the left-hand root)
-    const chordList = chords.map((c, i) => ({ pc: pc(this.key + c.deg), quality: c.q, colours: effect === 'colours' && !c.free ? coloursFor(c.deg, c.q, chords[i + 1]) : null }));
+    const coloured = c => (this.colours ? effect !== 'plain' || c.free : effect === 'colours' && !c.free);
+    const chordList = chords.map((c, i) => ({ pc: pc(this.key + c.deg), quality: c.q, colours: coloured(c) ? coloursFor(c.deg, c.q, chords[i + 1]) : null }));
     const voicings = planPositions(chordList, this.prevVoicing);
     this.prevVoicing = { v: voicings[voicings.length - 1], chord: chordList[chordList.length - 1] };
 
@@ -338,7 +342,7 @@ export class Song {
         notes,
         form: v.form, rootless, guide,
         // per note: '9', '♭13'… or null
-        tensions: chordList[i].colours ? tensionsOf(notes, chordList[i].pc, c.q) : null,
+        tensions: chordList[i].colours && !guide ? tensionsOf(notes, chordList[i].pc, c.q) : null,
         mult: effect ? EFFECTS[effect].mult : 1,
         phrase,
         phraseEnd: i === chords.length - 1,

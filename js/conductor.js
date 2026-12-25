@@ -75,6 +75,14 @@ export class Conductor {
     this.tick();
   }
 
+  // 9ths and 13ths on or off for the ride, from the next phrase
+  setColours(on) {
+    if (this.song.colours === on) return;
+    this.song.rewind(this.drumBeat + 1, this.compIdx, this.bassIdx);
+    this.song.colours = on;
+    this.tick();
+  }
+
   // Song time (seconds) of what the player is hearing now
   heardSongTime() {
     return audio.heardTime() - this.t0 - this.calib;

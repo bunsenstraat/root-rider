@@ -48,7 +48,7 @@ button.primary {
 #effect { display: none; font-size: 0.82rem; font-weight: 800; padding: 2px 11px; border-radius: 999px; border: 1.5px solid currentColor; background: rgba(12,5,30,0.7); white-space: nowrap; }
 #effect.on { display: inline-block; animation: chip 0.4s ease-out; }
 #effect.armed { opacity: 0.7; border-style: dashed; }
-#effect.double { color: #ffb27a; } #effect.bossa { color: #8dffc2; } #effect.walk { color: #ffdf9a; } #effect.parade { color: #e2b0ff; } #effect.colours { color: #a8fff0; } #effect.disco { color: #ffb8f0; } #effect.samba { color: #ffa3d6; } #effect.lofi { color: #b6c6ff; } #effect.rootless { color: #cdb8ff; } #effect.guide { color: #a5e4ff; }
+#effect.double { color: #ffb27a; } #effect.bossa { color: #8dffc2; } #effect.walk { color: #ffdf9a; } #effect.parade { color: #e2b0ff; } #effect.colours { color: #a8fff0; } #effect.plain { color: #fff1d0; } #effect.disco { color: #ffb8f0; } #effect.samba { color: #ffa3d6; } #effect.lofi { color: #b6c6ff; } #effect.rootless { color: #cdb8ff; } #effect.guide { color: #a5e4ff; }
 @keyframes chip { 0% { transform: scale(0.5); } 60% { transform: scale(1.15); } 100% { transform: none; } }
 #keysBtn.off { opacity: 0.4; }
 

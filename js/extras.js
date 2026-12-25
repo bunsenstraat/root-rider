@@ -24,7 +24,7 @@ const HOP = 0.2;     // and for a hop
 // The level (0-based) each one can first turn up at
 const FROM = { sparks: 1, gem: 2, beam: 3, mix: 14 };
 const KINDS = ['sparks', 'beam', 'gem', 'mix'];
-export const GEMS = { bossa: 2, double: 4, walk: 5, parade: 6, disco: 8, rootless: 7, lofi: 9, colours: 10, guide: 11, samba: 13 };
+export const GEMS = { bossa: 2, double: 4, walk: 5, parade: 6, disco: 8, rootless: 7, lofi: 9, colours: 10, plain: 10, guide: 11, samba: 13 };
 
 export class Extras {
   // seen: how often the player has met each kind (kept between rides); a new
@@ -115,6 +115,7 @@ export class Extras {
   gemsFor(level) {
     if (this.armed || this.song.effect || this.beat < this.gemRest) return [];
     const can = Object.keys(GEMS).filter(k => level >= GEMS[k] && !(k === 'rootless' && this.song.rootless)
+      && k !== (this.song.colours ? 'colours' : 'plain')
       && !(k === 'double' && !this.song.canDouble()) && !(STYLES.includes(k) && !this.song.suits(k)));
     // A new one goes first, and alone
     const fresh = can.find(k => !this.seen[`gem:${k}`]);
