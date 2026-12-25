@@ -6,7 +6,7 @@
 // with string inharmonicity plus a hammer thump. Bass: a modelled
 // upright (upright.js). Drums: synthesised kit.
 //
-// Mix: piano / bass / drums buses → master → safety limiter.
+// Mix: piano / bass / drums / extras buses, each with a fader → master → safety limiter.
 
 const SAMPLE_ANCHORS = [36, 48, 60, 72, 84];
 const BASS_ANCHORS = [28, 31, 34, 37, 40, 43, 46, 49, 52, 55, 58];
@@ -16,6 +16,13 @@ import { playChord, brightness, attackTime } from './touch.js';
 import { renderUpright, renderGhost } from './upright.js';
 
 export const BASS_LEVEL = 0.185; // bus level at 100 %: ~6 dB under the piano by loudness (measured)
+
+// What each of the player's faders moves: the buses and their level at 100 %.
+// The calibration click has a bus of its own, so it's never muted.
+const FADERS = {
+  piano: [['pianoBus', 1]], bass: [['bassBus', BASS_LEVEL]], drums: [['drumBus', 0.6]],
+  extras: [['chimeBus', 1], ['guitarBus', 1.5]], // guitar: short strokes, about 8 dB under the piano (measured)
+};
 
 export const midiToFreq = m => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -29,16 +36,38 @@ class Audio {
     this.drums = {};
     this.ready = null;
     this.pianoTouch = 0;   // the player's Piano touch slider: −1 soft … 1 firm
-    this.bassVolume = 1; // the player's Bass slider, 0–1.5
+    this.volumes = { piano: 1, bass: 1, drums: 1, extras: 1 }; // the mixer's faders, 0–1.5
+    this.other = null; // twin()
   }
 
-  setBassVolume(v) {
-    this.bassVolume = v;
-    if (this.bassBus) this.bassBus.gain.setTargetAtTime(BASS_LEVEL * v, this.ctx.currentTime, 0.05);
+  setVolume(channel, v) {
+    this.volumes[channel] = v;
+    for (const a of [this, this.other]) if (a && a.ctx) {
+      for (const [bus, level] of FADERS[channel]) a[bus].gain.setTargetAtTime(level * v, a.ctx.currentTime, 0.03);
+    }
+  }
+
+  // A second set of channels on a clock of its own, with the same instruments
+  // and faders: for the mixer, while the ride is paused
+  twin() {
+    if (!this.other) {
+      this.other = Object.create(this);
+      this.other.paused = false;
+      this.other.connect();
+    }
+    return this.other;
   }
 
   init() {
     if (this.ctx) { this.resume(); return this.ready; }
+    this.connect();
+    this.attachResumeGuards();
+    this.ready = this.renderAll();
+    return this.ready;
+  }
+
+  // The channels: buses → room → master → limiter
+  connect() {
     const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
 
     const limiter = ctx.createDynamicsCompressor();
@@ -56,9 +85,10 @@ class Audio {
     const bus = level => { const g = ctx.createGain(); g.gain.value = level; g.connect(this.master); return g; };
     // The piano is the question, so it leads; the bass (you) sits under it,
     // the drums under both. (Measured with tools in the README.)
-    this.pianoBus = bus(1.0);
-    this.bassBus = bus(BASS_LEVEL * this.bassVolume);
-    this.drumBus = bus(0.6);
+    for (const [channel, buses] of Object.entries(FADERS)) {
+      for (const [name, level] of buses) this[name] = bus(level * this.volumes[channel]);
+    }
+    this.clickBus = bus(0.6);
 
     // A little room on the piano and drums: a short synthetic reverb
     this.verb = ctx.createConvolver();
@@ -68,15 +98,11 @@ class Audio {
     this.verb.connect(verbOut);
     verbOut.connect(this.master);
     const send = (src, amt) => { const g = ctx.createGain(); g.gain.value = amt; src.connect(g); g.connect(this.verb); };
-    this.guitarBus = bus(1.5); // short strokes: about 8 dB under the piano (measured)
     send(this.guitarBus, 0.18);
     send(this.pianoBus, 0.5);
+    send(this.chimeBus, 0.5);
     send(this.drumBus, 0.25);
     send(this.bassBus, 0.12); // the same room, no more: low end gets muddy
-
-    this.attachResumeGuards();
-    this.ready = this.renderAll();
-    return this.ready;
   }
 
   get now() { return this.ctx ? this.ctx.currentTime : 0; }
@@ -173,7 +199,7 @@ class Audio {
       g.gain.setValueAtTime(0.0001, when);
       g.gain.linearRampToValueAtTime(level * amp * 0.35, when + 0.006);
       g.gain.exponentialRampToValueAtTime(0.0001, when + ring);
-      o.connect(g); g.connect(this.pianoBus);
+      o.connect(g); g.connect(this.chimeBus);
       o.start(when); o.stop(when + ring + 0.02);
     }
   }
@@ -566,15 +592,15 @@ class Audio {
     };
   }
 
-  drum(name, when, level = 1, pan = 0) {
+  drum(name, when, level = 1, pan = 0, bus = this.drumBus) {
     const b = this.drums[name];
-    if (b) this.playBuffer(b, when, { level, pan });
+    if (b) this.playBuffer(b, when, { level, pan, bus });
   }
 
   // A loaded SoundFont replaces the built-in piano (set by soundfont.js
   // users; returns falsy for keys the font doesn't cover)
   pianoNote(midi, when, dur, level, velocity) {
-    if (this.pianoOverride && this.pianoOverride(midi, Math.max(when, this.ctx.currentTime), dur, level, velocity)) return;
+    if (this.pianoOverride && this.pianoOverride(midi, Math.max(when, this.ctx.currentTime), dur, level, velocity, this)) return;
     let best = null;
     for (const a of this.piano.keys()) if (best === null || Math.abs(midi - a) < Math.abs(midi - best)) best = a;
     if (best === null) return;

@@ -323,14 +323,14 @@ function sf2LayerNorm(vel) {
   return sf2Norms.get(key);
 }
 
-export function sf2Voice(midi, start, duration, level, velocity = SF2_VELOCITY) {
+export function sf2Voice(midi, start, duration, level, velocity = SF2_VELOCITY, out = audio) {
   const regions = sf2RegionsFor(midi, velocity);
   if (!regions.length) return null;
   const norm = sf2LayerNorm(velocity), tone = brightness(velocity, midi, sf2Layers() > 1);
   const parts = regions.map(r => {
     const g = r.gens;
     const { buffer, loopStart, loopEnd } = sf2Buffer(r);
-    const src = audio.ctx.createBufferSource();
+    const src = out.ctx.createBufferSource();
     src.buffer = buffer;
     const root = g[G.overridingRootKey] >= 0 ? g[G.overridingRootKey] : (r.sample.pitch <= 127 ? r.sample.pitch : 60);
     const cents = (midi - root) * g[G.scaleTuning] + g0(g, G.coarseTune) * 100 + g0(g, G.fineTune) + r.sample.correction;
@@ -346,24 +346,24 @@ export function sf2Voice(midi, start, duration, level, velocity = SF2_VELOCITY) 
     // The font's own filter, or the touch's if that's darker
     const fc = Math.min(g[G.initialFilterFc], 1200 * Math.log2(tone / 8.176));
     if (fc < 13500) {
-      const f = audio.ctx.createBiquadFilter();
+      const f = out.ctx.createBiquadFilter();
       f.type = 'lowpass';
-      f.frequency.value = Math.min(8.176 * Math.pow(2, fc / 1200), audio.ctx.sampleRate / 2);
+      f.frequency.value = Math.min(8.176 * Math.pow(2, fc / 1200), out.ctx.sampleRate / 2);
       f.Q.value = Math.max(0, g0(g, G.initialFilterQ) / 10);
       node.connect(f);
       node = f;
     }
-    const gain = audio.ctx.createGain();
+    const gain = out.ctx.createGain();
     node.connect(gain);
     node = gain;
     const pan = g0(g, G.pan);
-    if (pan && audio.ctx.createStereoPanner) {
-      const p = audio.ctx.createStereoPanner();
+    if (pan && out.ctx.createStereoPanner) {
+      const p = out.ctx.createStereoPanner();
       p.pan.value = Math.max(-1, Math.min(1, pan / 500));
       node.connect(p);
       node = p;
     }
-    node.connect(audio.pianoBus);
+    node.connect(out.pianoBus);
 
     const env = sf2Envelope(g, midi);
     env.attack = Math.max(env.attack, attackTime(velocity));

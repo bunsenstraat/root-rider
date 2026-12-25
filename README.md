@@ -201,6 +201,9 @@ only *reacts* fares on each rung: fine up to Night Shift; to stay in
 - **Keyboard:** ← → or A D; 1–7 jumps straight to that scale step (press
   again to toggle neighbours: 1 = I ↔ I6, 5 = V ↔ Vsus, 2 = ii ↔ ♭II);
   P / Esc pauses.
+- **Mixer** (title and pause screen): a fader each for bass, piano, drums and
+  chimes (with the disco guitar), and the pianist's touch. A little band plays
+  along so you hear what you're doing; a paused ride waits meanwhile.
 - **Piano chords** (title and pause screen): *plain 7th chords*, or *with 9ths
   and 13ths* for the whole ride, home chord included (a I6 is then a 6/9).
   The *9 + 13* gem then turns into *plain*. For ears that grew up on jazz.
@@ -260,11 +263,13 @@ npm test
 - `js/audio.js` — instruments rendered once into buffers (NoteChaser's piano
   recipe; synthesised drum kit), small reverb, limiter.
   Mix: the piano leads (it's the question), the bass sits ~6 dB under it by
-  loudness (and a *Bass volume* slider on the title and pause screens lets
-  you set it for headphones vs. phone speaker), drums under both; the bass has
+  loudness (the mixer lets you set it for
+  headphones vs. phone speaker), drums under both; the bass has
   enough overtones for a phone speaker to render its pitch.
   Judging and visuals follow the *heard* time (`getOutputTimestamp`), so
   output latency doesn't count against you.
+- `js/mixer.js` — the mixer's band, on a second set of channels
+  (`audio.twin()`): same instruments and faders, its own clock.
 - `js/game.js` — lanes, judging (with a ~200 ms grace for late fixes), score,
   the coach.
 - `js/scene.js` — Three.js. The world is laid out in beats (z = −beat × 7),

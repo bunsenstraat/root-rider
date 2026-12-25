@@ -1,5 +1,6 @@
 // Root Rider — boot, screens, input and the frame loop.
 
+import { LoopBand, CHANNELS } from './mixer.js';
 import { audio } from './audio.js';
 import { Song } from './song.js';
 import { Conductor } from './conductor.js';
@@ -72,7 +73,7 @@ const startLevel = () => (forcedLevel !== null ? forcedLevel : progress.resume);
 // ── STATE ──
 const world = new World($('view'));
 let sparkle = null;
-let state = 'title'; // title | loading | playing | paused | over | calib
+let state = 'title'; // title | loading | playing | paused | over | calib | mixer
 let song = null, conductor = null, game = null;
 let shownKey = null;
 let tutorial = false;   // this ride is the guided first ride
@@ -102,24 +103,56 @@ function renderTitle() {
 }
 renderTitle();
 
-// Bass volume: AirPods and phone speakers hear the low end very differently
-// A slider on the title and its twin on the pause screen
-function twinSlider(ids, key, initial, apply, show) {
-  const set = v => {
-    apply(v);
-    for (const id of ids) {
-      $(id).value = v;
-      $(id).parentElement.querySelector('.volVal').textContent = show(v);
-    }
-  };
-  set(settings[key] ?? initial);
-  for (const id of ids) $(id).oninput = () => { settings[key] = +$(id).value; set(settings[key]); saveSettings(); };
+// ── MIXER ──
+// Four faders and the pianist's touch, from the title or the pause screen, with
+// a little band to hear them by. AirPods and phone speakers differ a lot.
+const mix = { from: null, band: null };
+const FADER_KEY = { bass: 'bassVolume', piano: 'pianoVolume', drums: 'drumVolume', extras: 'extrasVolume' };
+const MIX_SETTINGS = [
+  ...CHANNELS.map(c => ({ el: `mix-${c}`, key: FADER_KEY[c], initial: 100, apply: v => audio.setVolume(c, v / 100), show: v => (v ? `${v}` : 'off') })),
+  { el: 'mix-touch', key: 'pianoTouch', initial: 0, apply: v => { audio.pianoTouch = v / 100; }, show: v => (v < -60 ? 'velvet' : v < -15 ? 'soft' : v <= 15 ? 'normal' : 'firm') },
+];
+function setMix({ el, key, initial, apply, show: text }, v = settings[key] ?? initial) {
+  apply(v);
+  $(el).value = v;
+  $(el).style.setProperty('--at', `${(100 * (v - $(el).min)) / ($(el).max - $(el).min)}%`);
+  $(el).closest('label').querySelector('.volVal').textContent = text(v);
 }
-twinSlider(['bassVol', 'bassVol2'], 'bassVolume', 100, v => audio.setBassVolume(v / 100), v => `${v}%`);
-twinSlider(['touchVol', 'touchVol2'], 'pianoTouch', 0, v => { audio.pianoTouch = v / 100; }, v => (v < -60 ? 'velvet' : v < -15 ? 'soft' : v <= 15 ? 'normal' : 'firm'));
+for (const m of MIX_SETTINGS) {
+  setMix(m);
+  $(m.el).oninput = () => { settings[m.key] = +$(m.el).value; setMix(m); saveSettings(); };
+}
+$('mixReset').onclick = () => { for (const m of MIX_SETTINGS) { delete settings[m.key]; setMix(m); } saveSettings(); };
+
+async function openMixer() {
+  if (state !== 'title' && state !== 'paused') return;
+  mix.from = state;
+  state = 'mixer';
+  show('mixer');
+  if (!audio.ctx) audio.init();
+  const out = audio.twin();
+  out.ctx.resume().catch(() => {}); // while it's still a tap: iOS insists
+  $('mixNote').textContent = 'Tuning the band…';
+  await audio.ready;
+  if (state !== 'mixer' || mix.band) return; // closed again already
+  $('mixNote').textContent = 'Slide while the band plays.';
+  mix.band = new LoopBand(out, { colours: !!settings.colours });
+  mix.band.start();
+}
+function closeMixer() {
+  if (state !== 'mixer') return;
+  if (mix.band) mix.band.stop();
+  mix.band = null;
+  audio.twin().ctx.suspend();
+  state = mix.from;
+  show(state === 'paused' ? 'pause' : 'title');
+}
+$('mixBtn').onclick = $('mixBtn2').onclick = openMixer;
+$('mixDone').onclick = closeMixer;
+document.addEventListener('visibilitychange', () => { if (document.hidden) closeMixer(); });
 
 // ── SOUNDFONT PIANO ──
-audio.pianoOverride = (midi, when, dur, level, velocity) => sf2Active() && sf2Voice(midi, when, dur, level, velocity);
+audio.pianoOverride = (midi, when, dur, level, velocity, out) => sf2Active() && sf2Voice(midi, when, dur, level, velocity, out);
 const fmtSize = b => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.round(b / 1e3)} KB`);
 
 // What the font brings along for soft and loud playing
@@ -801,7 +834,7 @@ document.addEventListener('keydown', e => {
     e.preventDefault(); startRide(startLevel()); return;
   }
   if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
-    if (state === 'playing') pause(); else if (state === 'paused') resume();
+    if (state === 'mixer') closeMixer(); else if (state === 'playing') pause(); else if (state === 'paused') resume();
     return;
   }
   if (state !== 'playing' || !game || e.repeat) return;
@@ -850,7 +883,7 @@ function calTick() {
   const all = cal.countIn + cal.taps;
   // A little at a time, so it stops when you do
   while (cal.next < all + cal.check && cal.t0 + cal.next * cal.spb < audio.now + 0.2) {
-    audio.drum(cal.next < cal.countIn ? 'clickHi' : 'click', cal.t0 + cal.next * cal.spb, 0.8);
+    audio.drum(cal.next < cal.countIn ? 'clickHi' : 'click', cal.t0 + cal.next * cal.spb, 0.8, 0, audio.clickBus);
     cal.next++;
   }
   const heard = audio.heardTime() - cal.t0;

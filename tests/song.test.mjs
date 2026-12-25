@@ -1054,3 +1054,19 @@ test('9ths and 13ths as a setting: the whole ride, and the gem turns into plain'
   const [off, on] = [await gems(false), await gems(true)];
   assert.ok(!off.has('plain') && !on.has('colours') && on.has('plain'));
 });
+
+test('the mixer: its band uses every channel, in time, with the chords you ride with', async () => {
+  const { LoopBand, BPM } = await import('../js/mixer.js');
+  for (const colours of [false, true]) {
+    const log = [], out = { now: 0 };
+    for (const k of ['drum', 'chord', 'bass', 'vibe']) out[k] = (what, at) => log.push({ k, what, at });
+    const band = new LoopBand(out, { colours }), spb = 60 / BPM;
+    for (let n = 0; n < 16; n++) band.play(n, n * spb, spb);
+    for (const k of ['drum', 'chord', 'bass', 'vibe']) assert.ok(log.some(e => e.k === k), k);
+    assert.ok(log.every(e => e.at >= 0 && e.at < 16 * spb && !Number.isNaN(e.at)));
+    const chords = log.filter(e => e.k === 'chord');
+    assert.equal(chords[0].what.length, colours ? 5 : 4);
+    assert.deepEqual([...new Set(chords.map(e => pc(e.what[0])))], [2, 7, 0], 'ii-V-I');
+    for (const e of log.filter(x => x.k === 'bass')) { const c = chords.filter(x => x.at <= e.at + 1e-9).pop(); assert.equal(pc(e.what), pc(c.what[0])); }
+  }
+});

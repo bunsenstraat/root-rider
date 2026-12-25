@@ -159,6 +159,22 @@ label.vol { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; op
 label.vol input { width: 150px; accent-color: #ff4fa3; }
 label.vol .volVal { width: 3em; text-align: left; font-variant-numeric: tabular-nums; }
 
+/* Mixer: a range input on its side is the one kind every browser can drag */
+.strips { display: flex; justify-content: center; gap: 8px; width: 100%; padding: 14px 8px; border-radius: 18px; background: rgba(20,10,40,0.75); border: 1px solid rgba(200,180,255,0.2); }
+.strip { --c: #ff4fa3; flex: 1; max-width: 84px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 0.9rem; }
+.strip.bass { --c: #6bffb0; } .strip.piano { --c: #49c8ff; } .strip.drums { --c: #ff8a5c; } .strip.extras { --c: #ffd27a; }
+.strip b { color: var(--c); }
+.strip .volVal { font-variant-numeric: tabular-nums; opacity: 0.85; }
+.strips { --len: 210px; }
+.strip .slot { position: relative; width: 100%; height: var(--len); }
+.strip input { -webkit-appearance: none; appearance: none; position: absolute; left: 50%; top: 50%; width: var(--len); height: 56px; margin: -28px 0 0 calc(var(--len) / -2); transform: rotate(-90deg); background: none; touch-action: none; cursor: grab; }
+.strip input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--c) var(--at), rgba(255,255,255,0.14) var(--at)); }
+.strip input::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--c) var(--at), rgba(255,255,255,0.14) var(--at)); }
+.strip input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 44px; margin-top: -18px; border-radius: 7px; border: 0; background: linear-gradient(90deg, #cfc6ea 44%, #2a1650 44%, #2a1650 56%, #fff 56%); box-shadow: 0 2px 8px rgba(0,0,0,0.6); }
+.strip input::-moz-range-thumb { width: 24px; height: 44px; border-radius: 7px; border: 0; background: linear-gradient(90deg, #cfc6ea 44%, #2a1650 44%, #2a1650 56%, #fff 56%); }
+
+@media (max-height: 480px) { .strips { --len: 100px; padding: 8px; } #mixer { padding-top: 10px; padding-bottom: 10px; } #mixer h2, #mixNote { display: none; } #mixer .panel { gap: 10px; } }
+
 #calDots { display: flex; gap: 8px; justify-content: center; min-height: 20px; }
 #calDots i { width: 14px; height: 14px; border-radius: 50%; background: rgba(255,255,255,0.15); }
 #calDots i.on { background: #ff4fa3; box-shadow: 0 0 10px #ff4fa3; }

@@ -61,6 +61,7 @@
         <div class="row">
           <button id="tutBtn">First ride</button>
           <button id="howBtn">How to play</button>
+          <button id="mixBtn">Mixer</button>
           <button id="calBtn">Calibrate</button>
         </div>
         <div id="how" class="hidden">
@@ -72,8 +73,6 @@
           <p><b>Energy:</b> play well and the place wakes up: your bass starts walking, then come finger snaps, drum fills and crashes, chimes pick out the colour of each chord, and the night turns into a summer's day. Watch the sun: when it's full you're <b>in the pocket</b>, double points for four bars. Miss a few and the band calms down.</p>
           <p><b>Phone:</b> swipe left/right, or tap a lane; swipe up to hop. <b>Keyboard:</b> ← → (or A D), 1–7 jumps to a degree, Space or ↑ hops, K folds the piano keyboard away, P pauses.</p>
         </div>
-        <label class="vol">Bass volume <input type="range" id="bassVol" min="0" max="150" step="5"> <span class="volVal"></span></label>
-        <label class="vol">Piano touch <input type="range" id="touchVol" min="-100" max="100" step="10"> <span class="volVal"></span></label>
         <div class="piano">
           <span>Piano: <b id="sf2Status">Built-in piano</b></span>
           <button id="sf2LoadBtn">Load .sf2…</button>
@@ -97,8 +96,7 @@
         <h2>Paused</h2>
         <p id="pauseInfo" class="tag"></p>
         <button id="resumeBtn" class="primary">Resume</button>
-        <label class="vol">Bass volume <input type="range" id="bassVol2" min="0" max="150" step="5"> <span class="volVal"></span></label>
-        <label class="vol">Piano touch <input type="range" id="touchVol2" min="-100" max="100" step="10"> <span class="volVal"></span></label>
+        <button id="mixBtn2">Mixer</button>
         <label class="vol">Piano chords <select id="pianoChords2">
           <option value="plain">plain 7th chords</option>
           <option value="colours">with 9ths and 13ths</option>
@@ -109,6 +107,25 @@
           <option value="gate">rests until the gate</option>
         </select></label>
         <button id="endBtn">End ride</button>
+      </div>
+    </section>
+
+    <!-- Mixer -->
+    <section id="mixer" class="screen hidden">
+      <div class="panel">
+        <h2>Mixer</h2>
+        <p id="mixNote" class="small"></p>
+        <div class="strips">
+          <label class="strip bass"><span class="volVal"></span><span class="slot"><input type="range" id="mix-bass" min="0" max="150" step="5"></span><b>Bass</b></label>
+          <label class="strip piano"><span class="volVal"></span><span class="slot"><input type="range" id="mix-piano" min="0" max="150" step="5"></span><b>Piano</b></label>
+          <label class="strip drums"><span class="volVal"></span><span class="slot"><input type="range" id="mix-drums" min="0" max="150" step="5"></span><b>Drums</b></label>
+          <label class="strip extras"><span class="volVal"></span><span class="slot"><input type="range" id="mix-extras" min="0" max="150" step="5"></span><b>Chimes</b></label>
+        </div>
+        <label class="vol">Piano touch <input type="range" id="mix-touch" min="-100" max="100" step="10"> <span class="volVal"></span></label>
+        <div class="row">
+          <button id="mixReset">Reset</button>
+          <button id="mixDone" class="primary">Done</button>
+        </div>
       </div>
     </section>
 
