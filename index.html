@@ -47,6 +47,11 @@
           <option value="names">Chord names</option>
           <option value="shuffled">Chord names, shuffled</option>
         </select></label>
+        <label class="vol">Bass at a new chord <select id="bassRest">
+          <option value="on">plays on</option>
+          <option value="move">rests until you steer</option>
+          <option value="gate">rests until the gate</option>
+        </select></label>
         <label class="hard"><input type="checkbox" id="bonusToggle"> <span><b>Bonuses</b>: sparks, beams and gems between the chords.</span></label>
         <label class="hard"><input type="checkbox" id="rootlessToggle"> <span><b>Rootless piano</b> (hard): the root is only implied, never played. Points ×1.5.</span></label>
         <div class="row">
@@ -90,6 +95,11 @@
         <button id="resumeBtn" class="primary">Resume</button>
         <label class="vol">Bass volume <input type="range" id="bassVol2" min="0" max="150" step="5"> <span class="volVal"></span></label>
         <label class="vol">Piano touch <input type="range" id="touchVol2" min="-100" max="100" step="10"> <span class="volVal"></span></label>
+        <label class="vol">Bass at a new chord <select id="bassRest2">
+          <option value="on">plays on</option>
+          <option value="move">rests until you steer</option>
+          <option value="gate">rests until the gate</option>
+        </select></label>
         <button id="endBtn">End ride</button>
       </div>
     </section>

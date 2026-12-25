@@ -193,6 +193,16 @@ $('sf2RemoveBtn').onclick = async () => {
   }
 })();
 
+// Your bass once the next chord is called (conductor.js). Also on the pause
+// screen, to compare during a ride
+for (const id of ['bassRest', 'bassRest2']) {
+  $(id).value = settings.bassRest || 'on';
+  $(id).onchange = () => {
+    settings.bassRest = $('bassRest').value = $('bassRest2').value = $(id).value;
+    saveSettings();
+    if (conductor && !tutorial) conductor.rest = settings.bassRest;
+  };
+}
 // Hard mode: rootless piano
 $('rootlessToggle').checked = !!settings.rootless;
 $('rootlessToggle').onchange = () => { settings.rootless = $('rootlessToggle').checked; saveSettings(); };
@@ -307,6 +317,7 @@ async function startRide(stageIdx, { tutorial: tut = false } = {}) {
   if (tutorial) game.energy = null;
   else game.energy.onTier = onTier;
   conductor.energy = game.energy;
+  conductor.rest = (!tutorial && settings.bassRest) || 'on'; // the first ride is about hearing the clash
   sparkle = new Sparkle();
   song.ensure(16);
   shownKey = null;

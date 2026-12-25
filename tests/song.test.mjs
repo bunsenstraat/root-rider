@@ -925,3 +925,46 @@ test('disco brings its own tempo: always one you can dance to, never much faster
     assert.ok(t <= Math.max(57, bpm * 1.12) + 1e-9);
   }
 });
+
+test('your bass can rest once the next chord is called: until you steer, or until the gate', async () => {
+  const { Conductor } = await import('../js/conductor.js');
+  const { audio } = await import('../js/audio.js');
+  const stubs = ['bass', 'bassGhost', 'chord', 'drum', 'guitar', 'vibe', 'heardTime'], ctx = audio.ctx;
+  for (const level of [4, 33, 60, 150, 200]) for (const tier of [1, 3]) for (const effect of [null, 'disco', 'bossa']) for (const rest of ['on', 'move', 'gate']) for (const steers of [true, false]) {
+    const s = new Song({ startStage: level, rng: seeded(level) }), notes = [];
+    if (effect) s.grant(effect);
+    let deg = 0;
+    const c = new Conductor(s, { getDegree: () => deg });
+    c.energy = { tier }; c.tier = tier; c.rest = rest; s.ensure(80);
+    audio.ctx = { currentTime: 0 };
+    for (const k of stubs) audio[k] = () => {};
+    audio.heardTime = () => audio.ctx.currentTime;
+    audio.bass = (midi, at, dur) => { const n = { midi, at, to: at + dur }; notes.push(n); return { cancel() { n.off = true; }, stop(t) { n.to = Math.min(n.to, t); } }; };
+    const steered = new Map(), end = s.timeOf(64);
+    for (let t = 0; t < end; t += 0.01) {
+      audio.ctx.currentTime = t;
+      const b = s.beatAt(t), i = s.gates.findLastIndex(g => g.beat <= b), g = s.gates[i], next = s.gates[i + 1];
+      // Steers half a beat after the call
+      if (steers && g && next && g.end !== null && b > g.end + 0.4 && !steered.has(g) && !next.free) { steered.set(g, t); if (deg !== next.lane) { deg = next.lane; c.onLaneChange(deg); } }
+      c.tick();
+    }
+    const seen = notes.filter(n => !n.off && n.to > n.at);
+    for (const [i, g] of s.gates.entries()) {
+      const next = s.gates[i + 1];
+      if (!next || next.beat > 60) break;
+      const call = s.timeOf(g.end), gate = s.timeOf(next.beat), rests = seen.filter(n => n.to > call + 0.002 && n.at < gate - 0.002);
+      assert.ok(seen.some(n => Math.abs(n.at - gate) < 1e-6), 'always there on the gate');
+      const what = `level ${level + 1} ${effect} ${rest} ${steers}`;
+      if (g.end >= next.beat) continue; // HOME isn't called ahead
+      if (rest === 'on') assert.ok(rests.length, `${what}: plays on`);
+      else if (rest === 'gate' || !steers || next.free || next.lane === g.lane) assert.equal(rests.length, 0, `${what}: quiet`);
+      else for (const n of rests) {
+        assert.ok(n.at >= steered.get(g), `${what}: only after you steer`);
+        assert.equal(pc(n.midi), pc(next.key + next.deg), `${what}: the lane you picked`);
+      }
+    }
+    if (rest === 'move' && steers && level === 4) assert.ok(seen.some(n => ![...s.bass].some(e => Math.abs(s.timeOf(e.beat) - n.at) < 1e-6)), 'heard right when you steer');
+  }
+  for (const k of stubs) delete audio[k];
+  audio.ctx = ctx;
+});

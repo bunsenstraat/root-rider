@@ -198,6 +198,9 @@ only *reacts* fares on each rung: fine up to Night Shift; to stay in
 - **Keyboard:** ← → or A D; 1–7 jumps straight to that scale step (press
   again to toggle neighbours: 1 = I ↔ I6, 5 = V ↔ Vsus, 2 = ii ↔ ♭II);
   P / Esc pauses.
+- **Bass at a new chord** (title and pause screen): your bass *plays on*
+  against it, *rests until you steer* (then you hear the lane you
+  picked) or *rests until the gate*. Try which one helps you hear.
 - **Calibrate** (title screen) once per device/headphones: tap along to clicks.
   It measures how late you actually hear audio (Bluetooth!) and shifts the
   judging and the visuals to match. Afterwards a light flashes with the click

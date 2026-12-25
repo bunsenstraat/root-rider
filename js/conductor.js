@@ -30,6 +30,12 @@ export class Conductor {
     this.timer = null;
     this.energy = null; // energy.js; without one the band stays relaxed
     this.tier = 1;      // the energy the band plays at: changes on a bar line
+    // What your bass does once the piano has called the next chord:
+    //   on     plays on, against the new chord if you haven't moved
+    //   move   rests, until you steer: then you hear the lane you picked
+    //   gate   rests until the gate
+    this.rest = 'on';
+    this.movedOn = null;  // the gate you've steered away from since the call
     this.liveBass = null; // { voice, ev, midi, at }
     this.bassLog = [];    // bass notes as scheduled, for the visuals
     this.sparkles = [];   // chimes still to play (sparkle.js)
@@ -130,6 +136,12 @@ export class Conductor {
       let ev = song.bass[this.bassIdx++];
       if (this.tier >= 2 && ev.walk) ev = { ...ev, ...ev.walk };
       else if (this.tier < 2 && ev.walkOnly) continue;
+      const { end } = ev.owner;
+      if (this.rest !== 'on' && end !== null) {
+        if (ev.gate !== ev.owner) { // called: it's the next chord by now
+          if (this.rest === 'gate' || this.movedOn !== ev.owner) continue;
+        } else if (ev.beat + ev.dur > end) ev = { ...ev, dur: end - ev.beat, cut: true };
+      }
       const deg = ev.gate.free ? 0 : this.getDegree(ev);
       this.playBass(ev, deg, this.at(ev.beat));
     }
@@ -155,7 +167,7 @@ export class Conductor {
     let len = ev.dur;
     // Now and then a ghost note skips in before the next one, as players do
     const { ghost, eighth } = this.groove(ev.owner.phrase);
-    if (ghost && !this.song.script && Math.random() < ghost) {
+    if (ghost && !ev.cut && !this.song.script && Math.random() < ghost) {
       len = Math.ceil(ev.dur) - 1 + eighth;
       audio.bassGhost(when + len * spb, 0.4);
     }
@@ -165,11 +177,36 @@ export class Conductor {
     this.bassLog.push({ at: when, deg, gate: ev.gate, beat: ev.beat });
   }
 
+  // Your bass was resting and you've picked a lane for the new chord: hear it
+  // now, up to the next note of the line. Steering on across more lanes only
+  // sounds the last one. False if it's not that moment.
+  answer(deg) {
+    const { gates, bass } = this.song, beat = this.heardBeat(), lb = this.liveBass;
+    let i = gates.length - 1;
+    while (i >= 0 && gates[i].beat > beat) i--;
+    const owner = gates[i], next = gates[i + 1];
+    if (!owner || !next || next.free || owner.end === null || beat < owner.end) return false;
+    if (lb && lb.ev.owner === next) return false; // the gate's own note is on its way: that one follows you
+    this.movedOn = owner;
+    const now = audio.now, at = now + 0.05;
+    if (lb && lb.at > now) { lb.voice.cancel(); this.bassLog = this.bassLog.filter(x => x.at !== lb.at); }
+    else if (lb) lb.voice.stop(now);
+    const until = bass[this.bassIdx] ? this.at(bass[this.bassIdx].beat) : this.at(next.beat);
+    if (until - at < 0.12) { this.liveBass = null; return true; } // about to sound anyway
+    const from = this.song.beatAt(at - this.t0), spb = this.song.spbAt(from);
+    const ev = { beat: from, dur: (until - at) / spb - 0.03, iv: 0, first: false, gate: next, owner };
+    const midi = this.bassNote(ev, deg);
+    this.liveBass = { voice: audio.bass(midi, at, ev.dur * spb, 0.8, 0.6), ev, midi, at, deg };
+    this.bassLog.push({ at, deg, gate: next, beat: from });
+    return true;
+  }
+
   // You changed lane. A bass note that's scheduled but hasn't sounded is
   // re-aimed to the new lane, on the same beat. One that has only just
   // started slides: a late fix should sound like a late fix, not like the
   // wrong note ringing on.
   onLaneChange(deg) {
+    if (this.rest === 'move' && this.answer(deg)) return;
     const lb = this.liveBass;
     if (!lb || lb.ev.gate.free || lb.deg === deg) return;
     // A colour lane of the same root (I ↔ I6): the bass note doesn't change
