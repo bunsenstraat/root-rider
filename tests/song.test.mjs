@@ -117,9 +117,11 @@ test('A/B/C positions: in range, alternate on 4ths, ii-V-I guide tones resolve',
     const v = planPositions(ch);
     for (let i = 1; i < 3; i++) {
       const t7 = pc(ch[i - 1].pc + 10);
-      const k = v[i - 1].upper.findIndex(n => pc(n) === t7);
-      const d = v[i].upper[k] - v[i - 1].upper[k];
-      assert.ok(d === -1 || d === -2, `ii-V-I in ${key}: ♭7 resolves down (${d})`);
+      const k = v[i - 1].upper.findIndex(n => pc(n) === t7), from = v[i - 1].upper[k];
+      const down = n => n - from === -1 || n - from === -2;
+      assert.ok(v[i].upper.some(down), `ii-V-I in ${key}: ♭7 resolves down`);
+      if (k === 2) assert.ok(down(v[i].upper[2]), `ii-V-I in ${key}: on top, in its own voice`);
+      assert.ok(v[i].upper.every((n, j) => Math.abs(n - v[i - 1].upper[j]) <= 4), `ii-V-I in ${key}: no leaps`);
     }
   }
 });
@@ -339,7 +341,7 @@ test('colours: first I6, later Vsus, each in its own lane beside its twin', () =
     const k1 = v[0].upper.findIndex(n => pc(n) === pc(ch[0].pc + 10));
     assert.equal(v[1].upper[k1], v[0].upper[k1], `key ${key}: ii's 7th holds as the 4th`);
     const k2 = v[1].upper.findIndex(n => pc(n) === pc(ch[1].pc + 10));
-    assert.ok([-1, -2].includes(v[2].upper[k2] - v[1].upper[k2]), `key ${key}: sus ♭7 resolves down`);
+    assert.ok(v[2].upper.some(n => [-1, -2].includes(n - v[1].upper[k2])), `key ${key}: sus ♭7 resolves down`);
   }
 });
 
@@ -967,4 +969,29 @@ test('your bass can rest once the next chord is called: until you steer, or unti
   }
   for (const k of stubs) delete audio[k];
   audio.ctx = ctx;
+});
+
+test('voice leading over whole rides: small moves, no jumps between progressions, 7ths resolve', () => {
+  let n = 0, leaps = 0, left = 0, sevenths = 0, lost = 0;
+  for (const rootless of [false, true]) for (let l = 0; l < LEVELS.length; l += 6) {
+    const s = new Song({ startStage: l, rng: seeded(l + 5), rootless });
+    s.ensure(400);
+    s.gates.forEach((g, i) => {
+      const p = s.gates[i - 1];
+      if (!p || g.keyStart) return;
+      const [a, b] = [p, g].map(x => (rootless ? x.notes : x.notes.slice(1)));
+      const far = Math.max(...a.map((x, k) => Math.abs(b[k] - x)));
+      n++;
+      assert.ok(far <= 6, `level ${l + 1}: ${p.symbol} [${a}] → ${g.symbol} [${b}]`);
+      if (far >= 5) leaps++;
+      if (!rootless && Math.abs(g.notes[0] - p.notes[0]) > 7) left++;
+      if (pc(g.key + g.deg - p.key - p.deg) !== 5 || CHORD_TONES[p.quality][2] !== 10) return;
+      if (g.quality === '7sus4') return; // there it's held
+      const t7 = a.find(x => pc(x) === pc(p.key + p.deg + 10));
+      sevenths++;
+      if (!b.some(x => t7 - x === 1 || t7 - x === 2)) lost++;
+    });
+  }
+  assert.ok(leaps / n < 0.015 && left / n < 0.02, `leaps ${leaps}, left hand ${left} of ${n}`);
+  assert.ok(lost / sevenths < 0.05, `${lost} of ${sevenths} 7ths go nowhere`);
 });

@@ -17,7 +17,7 @@ for (const name of Object.keys(PROGRESSIONS)) {
       const t7 = pc(ch[i - 1].pc + 10);
       const k = v[i - 1].upper.findIndex(n => pc(n) === t7);
       const d = v[i].upper[k] - v[i - 1].upper[k];
-      if (d !== -1 && d !== -2) { notes.push(`♭7 unresolved (${d > 0 ? '+' : ''}${d})`); bad++; }
+      if (d !== -1 && d !== -2 && !v[i].upper.some(n => [1, 2].includes(v[i - 1].upper[k] - n))) { notes.push(`♭7 unresolved (${d > 0 ? '+' : ''}${d})`); bad++; }
     }
   }
   const minor = MINOR_PROGS.has(name);

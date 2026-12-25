@@ -169,9 +169,11 @@ only *reacts* fares on each rung: fine up to Night Shift; to stay in
 - **A/B/C positions, voice-led.** The piano comps in your A/B/C system
   (root in the left hand; A = 1 3 5 7, B = 1 7 3 5, C = 1 5 7 3). Each
   phrase is planned as a whole: the upper voices move as little as possible,
-  the position alternates when the root moves by a 4th, and ♭7ths resolve
-  down by step (vi→ii G→F, ii→V C→B, V→I F→E; in minor G7alt→Cm6
-  F→E♭). `node tools/voicings.mjs`
+  the position alternates when the root moves by a 4th, neither hand leaps
+  if it can be helped, also from one progression into the next, and ♭7ths
+  resolve down by step (vi→ii G→F, ii→V C→B, V→I F→E; in minor G7alt→Cm6
+  F→E♭), in their own voice or the one next to it (A C F → B D F),
+  on top preferably in their own. `node tools/voicings.mjs`
   prints every progression's voicings.
 - **The chord card** shows the chord just played until the next one: its
   name and position, its notes (`D | A C F`: left-hand root, then the upper

@@ -234,18 +234,29 @@ export const POSITIONS = {
 
 // Ranges: the left-hand root sits around the bass (D2–A♭3); the upper voices
 // stay between C3 and G5. Chosen by sweeping all progressions in all 12 keys
-// (tools/voicings.mjs): wide enough that the ♭7ths can resolve (4 misses in
-// 168, none in a ii-V-I), no extra hand motion.
+// (tools/voicings.mjs): wide enough that the ♭7ths can resolve.
+// What a move costs besides the plain distance (tuned over every level):
+//   leap  a voice moving more than a minor 3rd, squared beyond that
+//   left  the left hand leaping more than a 5th, per semitone
+//   edge  sitting far from the middle, where there's nowhere near to go next
+//   wide  the left hand an octave lower than the position's own
+//   next  a ♭7th whose resolution is played by the voice next to it
+//   top   the same, but it's the top note: that's the one you hear as a tune
+//   lost  a ♭7th that doesn't resolve at all
+export const COST = { leap: 1, left: 2.5, edge: 0.4, wide: 0.5, next: 4, top: 7, lost: 10 };
 const ROOT_LO = 38, ROOT_HI = 56, UPPER_LO = 48, UPPER_HI = 79;
 
 function positionCandidates(rootPc, quality) {
   const out = [];
   for (const form of ['A', 'B', 'C']) {
     const iv = POSITIONS[form](CHORD_TONES[quality]);
-    for (let r = rootPc; r <= ROOT_HI; r += 12) {
+    for (let r = rootPc; r <= ROOT_HI + 12; r += 12) {
       if (r < ROOT_LO) continue;
       const upper = iv.map(x => r + x);
-      if (upper[0] >= UPPER_LO && upper[2] <= UPPER_HI) out.push({ form, root: r, upper });
+      if (upper[0] < UPPER_LO || upper[2] > UPPER_HI) continue;
+      if (r <= ROOT_HI) out.push({ form, root: r, upper });
+      // The same position with the left hand an octave lower, if it's there
+      if (r - 12 >= ROOT_LO) out.push({ form, root: r - 12, upper, wide: true });
     }
   }
   return out;
@@ -259,10 +270,14 @@ const isFourth = (a, b) => [5, 7].includes(pc(b - a));
 //    in NoteChaser's A/B system
 //  - and a ♭7th resolves down by step — the guide-tone line (vi→ii: G→F,
 //    ii→V: C→B, V→I: F→E). A major 7th may rise (it's a leading tone:
-//    I→IV, B→C). Strongly preferred; three close voices occasionally
-//    can't, and then the smoothest alternative wins.
+//    I→IV, B→C). Or the voice next to it takes the resolution over, as in
+//    A C F → B D F. Insisting on its own voice every time makes the hand
+//    sink with each chord, until it has to jump back up.
+//  - no leaps, in either hand
 function stepCost(prev, prevChord, next, nextChord) {
   let cost = motion(prev.upper, next.upper);
+  next.upper.forEach((n, i) => { cost += COST.leap * Math.max(0, Math.abs(n - prev.upper[i]) - 3) ** 2; });
+  cost += COST.left * Math.max(0, Math.abs(next.root - prev.root) - 7);
   if (isFourth(prevChord.pc, nextChord.pc)) {
     const t7iv = CHORD_TONES[prevChord.quality][2];
     if (t7iv === 10) {
@@ -271,7 +286,10 @@ function stepCost(prev, prevChord, next, nextChord) {
       const d = next.upper[i] - prev.upper[i];
       // …or holds, when the next chord is a sus4: ii's 7th becomes V7sus4's 4th
       const ok = d === -1 || d === -2 || (d === 0 && nextChord.quality === '7sus4');
-      if (!ok) cost += 10;
+      // Its resolution is there, in the voice next to it: nearly as good, and
+      // without it the hand would sink with every chord until it has to jump
+      const near = next.upper.some(n => n - prev.upper[i] === -1 || n - prev.upper[i] === -2);
+      if (!ok) cost += !near ? COST.lost : i === 2 ? COST.top : COST.next;
     }
     if (prev.form === next.form) cost = Infinity;
   }
@@ -282,11 +300,13 @@ function stepCost(prev, prevChord, next, nextChord) {
 // placement of every form), so the progression is voice-led as a whole.
 // `prev` ({ v, chord }) is the voicing just before the run, so phrases join
 // smoothly. Same rules for both voicing systems (see stepCost).
+// Out at the edges there's nowhere near to go next
+const edge = c => COST.edge * Math.max(0, Math.abs(centre(c.upper) - 62) - 5) + (c.wide ? COST.wide : 0);
 function plan(chords, prev, candidatesOf, middle) {
   const stages = chords.map(c => candidatesOf(c.pc, c.quality));
   let layer = stages[0].map(c => ({
     c,
-    cost: prev ? stepCost(prev.v, prev.chord, c, chords[0]) : Math.abs(centre(c.upper) - middle) * 0.5,
+    cost: (prev ? stepCost(prev.v, prev.chord, c, chords[0]) : Math.abs(centre(c.upper) - middle) * 0.5) + edge(c),
     path: [c],
   }));
   for (let i = 1; i < stages.length; i++) {
@@ -294,7 +314,7 @@ function plan(chords, prev, candidatesOf, middle) {
       let best = null;
       for (const p of layer) {
         // A light pull back to the middle, so long runs don't drift
-        const cost = p.cost + stepCost(p.c, chords[i - 1], c, chords[i]) + Math.abs(centre(c.upper) - middle) * 0.08;
+        const cost = p.cost + stepCost(p.c, chords[i - 1], c, chords[i]) + Math.abs(centre(c.upper) - middle) * 0.08 + edge(c);
         if (!best || cost < best.cost) best = { c, cost, path: p.path.concat([c]) };
       }
       return best;
